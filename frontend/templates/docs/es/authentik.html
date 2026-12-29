@@ -32,6 +32,7 @@
   <a href="#behind-a-reverse-proxy" lang="es">Detrás de un proxy inverso</a>
   <a href="#backing-it-up" lang="es">Copia de seguridad</a>
   <a href="#restoring-it" lang="es">Restauración</a>
+  <a href="#moving-to-postgresql-19" lang="es">Pasar a PostgreSQL 19</a>
   <a href="#when-it-does-not-work" lang="es">Cuando no funciona</a>
   <a href="#using-a-provider-that-is-not-authentik" lang="es">Usar un proveedor que no sea Authentik</a>
 </nav>
@@ -82,6 +83,7 @@ por destino, las comprobaciones contra SSRF ni la cola.</p>
 <li><a href="#behind-a-reverse-proxy">Detrás de un proxy inverso</a></li>
 <li><a href="#backing-it-up">Copia de seguridad</a></li>
 <li><a href="#restoring-it">Restauración</a></li>
+<li><a href="#moving-to-postgresql-19">Pasar a PostgreSQL 19</a></li>
 <li><a href="#when-it-does-not-work">Cuando no funciona</a></li>
 <li><a href="#using-a-provider-that-is-not-authentik">Usar un proveedor que no sea Authentik</a></li>
 </ul>
@@ -184,7 +186,7 @@ lee</strong>, se haya seleccionado o no el servicio que la usa. Como perfil, rom
   y su cola de tareas en PostgreSQL. El Redis propio del escáner es una caché
   sin persistencia y con política de desalojo, y sería lo último a lo que
   apuntarlo aunque lo necesitara.</li>
-<li><strong>PostgreSQL es <code>postgres:18.6-alpine</code></strong>, fijado y no flotante, e
+<li><strong>PostgreSQL es <code>postgres:19.0-alpine</code></strong>, fijado y no flotante, e
   independiente de cualquier otra cosa que ejecute. Authentik en sí <strong>no tiene
   imagen Alpine</strong>: <code>ghcr.io/goauthentik/server</code> solo se publica basado en
   Debian, y no hay ninguna variante a la que cambiar.</li>
@@ -196,6 +198,11 @@ lee</strong>, se haya seleccionado o no el servicio que la usa. Como perfil, rom
   de directorios bajo <code>docker/</code>.</li>
 <li><strong>No monte <code>/etc/localtime</code> ni <code>/etc/timezone</code></strong> en estos contenedores.
   Authentik necesita UTC internamente, y montar una zona horaria rompe OAuth.</li>
+<li><strong><code>AUTHENTIK_URL</code> es también la URL base de Authentik</strong> (<code>AUTHENTIK_WEB__BASE_URL</code>).
+  Desde 2026.11, Authentik no arranca sin ella. Una pila en 2026.8 sube en dos
+  pasos: primero al parche 2026.8 más reciente, luego a 2026.11. Lea antes las
+  <a href="https://docs.goauthentik.io/docs/releases/2026.11">notas de la versión</a> de
+  Authentik y haga una copia de seguridad de la base de datos.</li>
 </ul>
 <h2 id="sending-mail">Enviar correo</h2>
 <p>Configure SMTP antes de confiar en la recuperación de cuentas. Sin un servidor
@@ -203,8 +210,7 @@ de correo externo, los mensajes de recuperación se entregan localmente dentro
 del contenedor y no llegan a los buzones de los usuarios.</p>
 <p>Cada ajuste es una variable de <code>docker/.env</code>, y ambos servicios de Authentik
 las leen: el servidor envía el mensaje de prueba y el worker envía todo lo
-demás, así que configurar uno y no el otro funciona hasta el día en que
-importa:</p>
+demás, así que, con solo uno configurado, unos mensajes se envían y otros no:</p>
 <table>
 <thead>
 <tr>
@@ -342,7 +348,7 @@ que este servicio no acepta. El blueprint la define; si alguna vez vuelve a
 crear el proveedor a mano, defínala también.</p>
 <p><strong>El ID de cliente es la audiencia.</strong> Está en <code>.env</code>, que es de donde la
 aplicación web lo lee como <code>COS_WEB_MCP_AUTH_AUDIENCE</code>: ambas partes coinciden
-porque leen la misma línea, no porque usted haya copiado una en la otra.</p>
+porque leen la misma línea, así que no hay nada que copiar.</p>
 <p>El modo de emisor por proveedor da:</p>
 <table>
 <thead>
@@ -619,7 +625,7 @@ persona define su propia contraseña; caduca tras los minutos indicados.</p>
 sesión y Authentik muestra un error en lugar de devolverla:</p>
 <pre><code class="language-bash">docker compose exec authentik_worker ak shell -c &quot;from authentik.core.models import Group; g = Group.objects.get(name='opencloud-scanner-operators'); print('IN_GROUP', g.users.filter(username='scanokko').exists())&quot; 2&gt;&amp;1 | grep -E 'IN_GROUP|Error|DoesNotExist'
 </code></pre>
-<p>Y el caso negativo, que merece el minuto que cuesta: una cuenta que <em>no</em> está
+<p>Pruebe también el caso negativo: una cuenta que <em>no</em> está
 en el grupo debe recibir el error de Authentik, no el área. <strong>Events → Logs</strong>
 registra cada rechazo con la cuenta y la aplicación que se le denegó.</p>
 <h2 id="pointing-the-scanner-at-it">Apuntar el escáner a él</h2>
@@ -687,7 +693,7 @@ esta emite tokens para todas ellas, con el mismo emisor y la misma clave de
 firma, así que un <code>aud</code> que nunca se compara convierte cada uno de esos tokens
 en una llave de <code>/mcp</code>, incluido uno emitido para una aplicación que puede usar
 cualquiera del directorio. Dejar <code>COS_WEB_MCP_AUTH_AUDIENCE</code> vacío detiene por
-tanto el servicio en lugar de ampliarlo sin avisar, y un token sin ningún <code>aud</code>
+tanto el servicio en lugar de ampliar el acceso, y un token sin ningún <code>aud</code>
 se rechaza por el mismo motivo. La pila de
 <code>docker/docker-compose.authentik.yml</code> lo define a partir de
 <code>AUTHENTIK_CLIENT_ID</code> y no arranca sin él.</p>
@@ -706,8 +712,8 @@ toma en los dos pasos siguientes, y es el único lugar donde existe esa
 decisión.</p>
 <h3 id="a-group-and-the-binding-that-makes-it-mean-something">Un grupo, y la vinculación que le da sentido</h3>
 <p>Hágalo una vez, antes del primer usuario. Una vinculación a un grupo es una
-cosa que revisar más adelante; una vinculación por persona es una lista que
-nadie depura.</p>
+cosa que revisar más adelante; las vinculaciones por persona se acumulan y
+rara vez se depuran.</p>
 <ol>
 <li><strong>Directory → Groups → Create</strong>. Llámelo <code>opencloud-scanner</code>. Deje
    desactivado <em>Superuser privileges</em>: este grupo trata de una aplicación, y un
@@ -738,7 +744,7 @@ administrador.</p>
   enlace para entregarlo por otra vía cuando no hay servidor de correo.</li>
 <li><strong>Groups → Add to existing group</strong> → <code>opencloud-scanner</code>.</li>
 </ul>
-<p>Eso es todo para alguien que inicia sesión desde un navegador: su cliente MCP
+<p>Quien inicia sesión desde un navegador no necesita nada más: su cliente MCP
 lo lleva por Authentik, inicia sesión y el cliente obtiene un token. No hay que
 copiar nada, y no hay ninguna configuración por usuario en el lado del
 escáner.</p>
@@ -765,9 +771,8 @@ agente que se detiene sin motivo visible: emita una nueva desde <strong>Director
 Tokens and App passwords</strong> antes de esa fecha. Y una cuenta de servicio no
 puede usar la interfaz de administración ni la de usuario, que es justamente la
 idea: tiene credenciales y no tiene inicio de sesión.</p>
-<p>Dé una a cada llamante en lugar de compartir una. No cuestan nada, y la
-diferencia se nota el día en que necesita revocar exactamente una sin llamar
-por teléfono a todos los demás.</p>
+<p>Dé una a cada llamante en lugar de compartir una. No cuestan nada, y así
+puede revocar una sola sin afectar a las demás.</p>
 <h2 id="getting-a-token">Obtener un token</h2>
 <p>La credencial que usa quien llama depende de qué es, y las tres terminan en el
 mismo punto de acceso de tokens:</p>
@@ -929,9 +934,8 @@ punto de acceso abierto, viaja en <code>Authorization</code>, porque nada más u
 cabecera.</p>
 <p><strong>Con un inicio de sesión configurado, <code>Authorization</code> pertenece al proveedor
 de identidad, y la credencial de purga pasa a <code>X-Purge-Authorization</code>.</strong> No se
-mantiene el comportamiento anterior a propósito: leer el token de identidad de
-un agente como si fuera una credencial de operador es exactamente la confusión
-que conviene rechazar.</p>
+mantiene el comportamiento anterior, para que el token de identidad de
+un agente nunca se lea como una credencial de operador.</p>
 <pre><code class="language-json">&quot;headers&quot;: {
   &quot;Authorization&quot;: &quot;Bearer ${input:token}&quot;,
   &quot;X-Purge-Authorization&quot;: &quot;Bearer ${input:purge_token}&quot;
@@ -942,7 +946,7 @@ cabeceras de la solicitud, nunca como argumento.</p>
 <h2 id="behind-a-reverse-proxy">Detrás de un proxy inverso</h2>
 <p>Dos hosts, dos requisitos.</p>
 <p><strong>Authentik construye el emisor a partir de la cabecera <code>Host</code> que recibe.</strong> Un
-proxy que la reescribe da a cada token un <code>iss</code> que nadie aceptará, y el
+proxy que la reescribe da a cada token un <code>iss</code> que se rechaza, y el
 síntoma confunde porque todo lo demás funciona. Reenvíe <code>Host</code> y
 <code>X-Forwarded-Proto</code> sin cambios, y añada la dirección de salida del proxy a
 <code>AUTHENTIK_LISTEN__TRUSTED_PROXY_CIDRS</code> si está fuera de los rangos privados.
@@ -1043,6 +1047,40 @@ el volcado y actualice después.</p>
 <p>En el lado del escáner no hay nada que restaurar. No guarda ningún estado sobre
 el proveedor más allá de los ajustes del archivo compose, y las claves de firma
 se vuelven a descargar en la primera solicitud.</p>
+<h2 id="moving-to-postgresql-19">Pasar a PostgreSQL 19</h2>
+<p>Hasta ahora la pila usaba PostgreSQL 18. La imagen nueva no lee esos datos y se
+niega a arrancar junto a ellos, así que una base de datos existente tiene que
+trasladarse una vez, con un volcado y una restauración. Mientras tanto no se
+puede iniciar sesión. Una instalación nueva no necesita nada de esto.</p>
+<pre><code class="language-bash">cd docker
+stack=&quot;-f docker-compose.authentik.yml&quot;
+
+# Still on the old version: stop Authentik, then dump the database.
+docker compose $stack stop authentik_server authentik_worker
+docker compose $stack exec -T authentik_postgresql \
+  pg_dump -U authentik -d authentik --clean --create \
+  &gt; authentik-db-18.sql
+docker compose $stack stop authentik_postgresql
+
+# Move the old data out of the way. It stays in the volume.
+docker compose $stack run --rm --no-deps --entrypoint sh \
+  authentik_postgresql -c \
+  'mkdir /var/lib/postgresql/old &amp;&amp; mv /var/lib/postgresql/18 /var/lib/postgresql/old/18'
+
+# Now take the new compose file, or change the tag to postgres:19.0-alpine.
+docker compose $stack up -d authentik_postgresql
+docker compose $stack exec -T authentik_postgresql \
+  sh -c 'until pg_isready -q -h 127.0.0.1 -U authentik; do sleep 1; done'
+docker compose $stack exec -T authentik_postgresql \
+  psql -v ON_ERROR_STOP=1 -U authentik -d postgres &lt; authentik-db-18.sql
+docker compose $stack up -d
+</code></pre>
+<p>Para volver atrás, detenga la pila, restablezca la etiqueta anterior y mueva
+<code>old/18</code> de nuevo a <code>18</code>. Cuando todo funcione, borre <code>/var/lib/postgresql/old</code>.</p>
+<p>Authentik 2026.11 indica PostgreSQL 14 a 18 como versiones compatibles. Sus
+propias pruebas pasan con la 19 y esta pila se ha probado con ella, pero el
+rango oficial todavía no la incluye. Para no salir de él, conserve
+<code>postgres:18.7-alpine</code>, con soporte hasta noviembre de 2030.</p>
 <h2 id="when-it-does-not-work">Cuando no funciona</h2>
 <table>
 <thead>

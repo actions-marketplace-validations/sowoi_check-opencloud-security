@@ -12,14 +12,14 @@ only become visible after reading several files.
 ## Commands
 
 ```bash
-uv run pytest                                       # full suite (~75s)
+uv run pytest                                       # full suite (~8 min locally, ~15 min per Python version in CI)
 uv run pytest tests/test_waivers.py                 # one file
 uv run pytest tests/test_waivers.py::test_name      # one test
 uv run pytest -k "waiver and not rating"            # by expression
 uvx ruff check .                                    # linting, as CI runs it
 uv run mypy --config-file mypy.ini                  # type checking
 cd ansible && ansible-lint                          # must be run from ansible/
-uv run nox                                          # the suite on 3.10 - 3.14
+uv run nox                                          # the suite on 3.11 - 3.15
 uv run pytest tests/test_webapp_api.py              # the web application
 python scripts/build_web_bundle.py                  # the release tarball
 python scripts/check_documentation_links.py         # the documented OpenCloud links
@@ -31,8 +31,8 @@ cd docker && docker compose up --build              # web + worker + redis
   tree; a formatting-only diff will be rejected.
 - `ansible-lint` is clean only from inside `ansible/`. From the repository root
   it reports dozens of false positives.
-- `requires-python = ">=3.10"`. No `tomllib`, no 3.11+ syntax, and no
-  backslashes inside f-string expressions.
+- `requires-python = ">=3.11"`. `tomllib` is fine, but no 3.12+ syntax: no
+  backslashes inside f-string expressions, no `type` statements.
 - Bandit runs in CI. `subprocess` use carries `# nosec B404/B603` comments -
   follow the existing style in `secrets.py`, `selfupdate.py` and
   `scripts/release_notes.py`.
@@ -269,8 +269,10 @@ has ever been and public feeds do publish that shape; an absurd number of
 advisories is refused whole; and any failure leaves the database as it was.
 One advisory can affect several release lines patched separately, so every
 range is kept and the fix reported is the one for the line the instance is
-actually on. Nothing is written to disk. See
-[ADR 0017](../adr/0017-the-advisory-database-refreshes-itself.md).
+actually on - except a known range the feed refines by naming fixes inside it,
+which the refinement replaces. Nothing is written to disk. See
+[ADR 0017](../adr/0017-the-advisory-database-refreshes-itself.md) and
+[ADR 0082](../adr/0082-a-fix-named-inside-a-known-range-refines-it.md).
 
 **A uuid is a capability.** Own `scan:{uuid}:status|result|metadata`
 namespace, TTL on every key, no listing endpoint ever, and unknown, invalid

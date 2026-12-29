@@ -27,13 +27,15 @@ jobs:
     if: "!contains(github.event.head_commit.message, '[skip ci]')"
     steps:
       - name: Checkout repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         # This job pushes with git, so the checkout keeps its credentials.
         with: # zizmor: ignore[artipacked]
           fetch-depth: 0
 
       - name: Install uv
-        uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          resolution-strategy: lowest
 
       - name: Read version
         id: version
@@ -86,9 +88,12 @@ jobs:
       # --allow-failure: the previously committed file stays in place.
       # The same run rewrites the generated release table in README.md, so the
       # documentation cannot quote a version that has already been superseded.
+      # --never-older keeps the committed file when the lifecycle page still
+      # names an older current release: the page lags GitHub by days at times,
+      # and releases added by hand in that gap must survive the release.
       - name: Refresh the OpenCloud release schedule
         if: steps.state.outputs.mode == 'release'
-        run: python scripts/update_release_schedule.py --allow-failure
+        run: python scripts/update_release_schedule.py --allow-failure --never-older
 
       # The version in pyproject.toml changed - it is only ever bumped by hand.
       # The changes collected under '## [Unreleased]' in CHANGELOG.md become
@@ -127,6 +132,9 @@ jobs:
             webapp/data/admin-search-index.de.json \
             webapp/data/admin-search-index.es.json \
             webapp/data/admin-search-index.fr.json
+          # release_notes.py named the version in the advisory records that
+          # claimed [Unreleased] (adr/0080); they change with the heading.
+          git add security/advisories/
           if git diff --cached --quiet; then
             echo "Release notes are already up to date."
           else
@@ -156,7 +164,7 @@ jobs:
       # signing key for this project to leak.
       - name: Attest build provenance
         if: steps.state.outputs.mode != 'done'
-        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: "dist/*"
 
@@ -164,7 +172,7 @@ jobs:
       # which takes the same inputs.
       - name: Attest SBOM
         if: steps.state.outputs.mode != 'done'
-        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
           subject-path: "dist/*.whl"
           sbom-path: "sbom/check-opencloud-security-${{ steps.version.outputs.version }}.cdx.json"
@@ -181,10 +189,10 @@ jobs:
       - name: Install nfpm
         if: steps.state.outputs.mode != 'done'
         env:
-          NFPM_VERSION: "2.47.0"
-          NFPM_SHA256: "0660ca602b2d2d2ae4781a06c692b3eeb9d437ffea05b831d76e41f4a3188783"
+          NFPM_VERSION: "2.49.2"
+          NFPM_SHA256: "494554fc9105c0bcea5c5e8e6cb9b4ac155ff5b22f27501c9e9e8d8803ca1c15"
         run: |
-          curl -fsSL -o /tmp/nfpm.tar.gz \
+          curl -fsSL --retry 5 --retry-delay 5 -o /tmp/nfpm.tar.gz \
             "https://github.com/goreleaser/nfpm/releases/download/v${NFPM_VERSION}/nfpm_${NFPM_VERSION}_Linux_x86_64.tar.gz"
           echo "${NFPM_SHA256}  /tmp/nfpm.tar.gz" | sha256sum --check --strict
           sudo tar -xzf /tmp/nfpm.tar.gz -C /usr/local/bin nfpm
@@ -196,7 +204,7 @@ jobs:
 
       - name: Attest the distribution packages
         if: steps.state.outputs.mode != 'done'
-        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: |
             distro-packages/*.deb
@@ -216,7 +224,7 @@ jobs:
 
       - name: Attest the web application bundle
         if: steps.state.outputs.mode != 'done'
-        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: "web-bundle/*.tar.gz"
 
@@ -230,7 +238,7 @@ jobs:
 
       - name: Attest the Docker setup wizard
         if: steps.state.outputs.mode != 'done'
-        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: "wizard-release/setup-wizard.py"
 

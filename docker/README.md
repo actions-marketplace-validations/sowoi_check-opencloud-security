@@ -122,6 +122,12 @@ Three rules the compose files exist to enforce:
   persistence on for a deployment that would rather not lose a queued scan to
   a restart - see [What a deployment keeps](#what-a-deployment-keeps) - and
   says what it costs when you ask for it.
+- **The server is Valkey** (`valkey/valkey:9.2-alpine`), the BSD-licensed
+  continuation of Redis. It speaks the same protocol, so the service is still
+  `redis` and `COS_WEB_REDIS_URL` still `redis://`. A stack that persists and
+  ran Redis 8 before empties its data directory or volume once before the
+  first Valkey start: Valkey refuses a Redis 8 data file. See
+  [ADR 0081](../adr/0081-the-bundled-key-value-store-is-valkey.md).
 - **Redis is on an internal network and asks for a password.** It publishes no
   port and the `scanner_internal` network has no route off the host. Set
   `COS_REDIS_PASSWORD` in `docker/.env` and Redis requires it as well; leave it
@@ -298,8 +304,8 @@ into `.env` alone.
 **Automatic updates are an answer, not a default.** Asked whether the pulled
 images should update themselves - or given `--auto-updates` - the wizard adds
 Watchtower to the generated stack: once a day it checks the registry, pulls a
-moved image and restarts its container. Only this stack's containers carry the
-label Watchtower watches for, so other projects on the same host are left
+moved image and restarts its container. Only this stack's containers, Watchtower
+itself included, carry the label it watches for, so other projects on the same host are left
 alone, and a locally built image is skipped rather than replaced - rebuild
 those with `docker compose up -d --build`. The Docker socket it mounts is
 detected for the user running the wizard: a rootless Docker serves it under
@@ -515,8 +521,8 @@ rootless daemon serves under `/run/user/<uid>` - and prints the rootless form
 instead, which runs the `chown` inside a container and needs no sudo:
 
 ```bash
-mkdir -p ./audit && docker run --rm --user 0 --entrypoint chown -v "$(realpath ./audit)":/target redis:8.10-alpine 10001 /target
-mkdir -p ./data  && docker run --rm --user 0 --entrypoint chown -v "$(realpath ./data)":/target redis:8.10-alpine 999 /target
+mkdir -p ./audit && docker run --rm --user 0 --entrypoint chown -v "$(realpath ./audit)":/target valkey/valkey:9.2-alpine 10001 /target
+mkdir -p ./data  && docker run --rm --user 0 --entrypoint chown -v "$(realpath ./data)":/target valkey/valkey:9.2-alpine 999 /target
 ```
 
 Your own account cannot read those directories afterwards; read them through a
@@ -581,7 +587,7 @@ are the same ones the web application checks tokens against, so the two sides
 agree without anything being copied between them. The blueprint provisions
 once (`state: created`) and then leaves your edits alone.
 
-Authentik brings its own PostgreSQL - `postgres:18.6-alpine` - and needs no
+Authentik brings its own PostgreSQL - `postgres:19.0-alpine` - and needs no
 Redis of its own; it has kept sessions, caching and its task queue in the
 database since 2025.10. The scanner's Redis is a cache with no persistence and
 an eviction policy, and is not a substitute for it. Authentik itself has no

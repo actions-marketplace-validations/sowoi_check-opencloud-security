@@ -45,6 +45,7 @@ for a remote scan service.
 | `scripts/update_vulnerability_db.py` | Regenerates `data/vulnerabilities.json` from that feed, adding only |
 | `scripts/release_notes.py` | Turns `## [Unreleased]` into the notes of a release |
 | `scripts/check_documentation_links.py` | Re-checks every documented OpenCloud link after a merge into `main` |
+| `scripts/check_tool_pins.py` | Reports the CI tool pins Dependabot cannot see (uvx/npx, downloaded binaries, uv) that are behind; a weekly issue |
 | `adr/` | Durable architectural decision records |
 | `security/advisories/` | One record per `### Security` changelog entry: what was decided, and the evidence |
 | `scripts/security_advisories.py` | Checks that coverage, and drives the GitHub advisories |
@@ -137,7 +138,23 @@ it on every release, so between releases it names the last one - see
 `python scripts/check_pull_request.py --base origin/main` checks this before a
 pull request is opened: a change needs a new `CHANGELOG.md` entry, and a
 version change has to move past every tag. No workflow runs it, and a release
-needs no label.
+needs no label. A pull request that changes the version and nothing else (the
+version line in `pyproject.toml` and `uv.lock`, and the regenerated files
+below) is a release and needs no entry of its own: its notes are the
+`## [Unreleased]` section.
+
+A bump regenerates everything that renders the version, in the same push.
+When the user has bumped (or asked for) the version:
+
+```bash
+uv lock
+uv run python scripts/build_frontend_documentation.py   # the operator area's Releases page
+uv run python scripts/build_search_index.py             # every search index, after the page
+```
+
+A bot commit that did this afterwards would start no checks of its own, so the
+pull request would sit on the red ones the bump caused - the 1.32.1 release
+did. `check_pull_request.py` refuses a bump without these files.
 `release-dry-run.yml` builds everything the
 release builds on the same pull request, and the release itself uploads to
 PyPI only after every other artifact is built. See
@@ -155,7 +172,7 @@ Preview what the next release would look like. It rewrites `CHANGELOG.md` and
 
 ```bash
 python scripts/release_notes.py --version 0.0.0 --date 2000-01-01
-git checkout CHANGELOG.md RELEASE.md
+git restore CHANGELOG.md RELEASE.md
 ```
 
 `--require-unreleased` makes the script fail rather than fall back to
@@ -204,6 +221,7 @@ stops the next person re-deriving a conclusion somebody already reached.
 | `state` | `published`, `draft`, or `declined` |
 | `shipped` | did a released version carry it - `false` forbids an advisory |
 | `verified` | the tag-level evidence for `shipped`, with the command |
+| `changelog_version` | `unreleased` for an entry under `## [Unreleased]` - never the number in `pyproject.toml`, which names the last release until the bump; the release writes it in (ADR 0080) |
 | `changelog_entry` | the bullet's opening phrase, so the check can find it |
 | `declined_because` | required when `state: declined`; say which case above |
 | `package` | `plugin` (PyPI) or `web` - **never** file a `webapp/` defect against pip |
@@ -245,8 +263,8 @@ has the reasoning; `security/dependencies/README.md` has the record format;
 - **What counts:** every requirement in `pyproject.toml` - `[project]
   dependencies`, every extra, every dependency group, `[build-system]
   requires` - and every package a workflow runs with `uvx`.
-- **First ask whether it is needed.** The standard library (3.10, so no
-  `tomllib`), a package already declared, or a few lines of our own code
+- **First ask whether it is needed.** The standard library (3.11, so
+  `tomllib` is there), a package already declared, or a few lines of our own code
   usually are enough. Fewer packages is a security property here: the plugin
   runs on monitoring hosts and the web service fetches URLs strangers submit.
 - **The record** in `security/dependencies/<name>.yml` says why the package is
@@ -314,6 +332,12 @@ workflow and the weekly schedule workflow commit the two together.
   `python scripts/update_release_schedule.py` to regenerate.
 - The prose and the worked examples around the block are hand-written and
   deliberately name older releases; leave them alone.
+- The release workflow runs the script with `--never-older`: when the
+  lifecycle page names an older current release for a track than the
+  checked-in file, the file is kept. The page sometimes lags GitHub by days,
+  and releases the maintainer added in that gap must survive a release. The
+  weekly workflow runs without the flag, so its pull request still proposes
+  whatever the page says.
 
 ## Working on the lifecycle
 
@@ -464,8 +488,10 @@ has ever been and public feeds do publish that shape; an absurd number of
 advisories is refused whole; and any failure leaves the database as it was.
 One advisory can affect several release lines patched separately, so every
 range is kept and the fix reported is the one for the line the instance is
-actually on. Nothing is written to disk. See
-[ADR 0017](adr/0017-the-advisory-database-refreshes-itself.md).
+actually on - except a known range the feed refines by naming fixes inside it,
+which the refinement replaces. Nothing is written to disk. See
+[ADR 0017](adr/0017-the-advisory-database-refreshes-itself.md) and
+[ADR 0082](adr/0082-a-fix-named-inside-a-known-range-refines-it.md).
 
 **The uuid is a capability.** Every scan gets its own `scan:{uuid}:*` Redis
 namespace, every key carries the TTL, and unknown, invalid and expired all
@@ -723,6 +749,16 @@ string - in `webapp/locales/de.py` and in the guides under `docs/de/` - uses
 the catalogue or in a German guide. Spanish (formal "usted", in the catalogue
 and under `docs/es/`) and French keep their existing register.
 
+**Guides state facts and leave the rhetoric out, in all four languages.** No
+closing aphorism ("a warning nobody can clear is noise"), no summary flourish
+("that is the whole thing", "which is the point"), no lead-in that announces
+information ("three things are worth knowing"), and no "on purpose" where the
+reason belongs. `tests/test_documentation_style.py` lists the banned
+constructs per language with the plain rewrite for each, and holds words that
+are only sometimes padding (`deliberately`, `simply`, `quietly` and their
+translations) to a count that may fall but not rise - never raise a ceiling to
+make a sentence fit.
+
 Every page carries the trademark notice in the footer of `base.html`. See
 [Trademarks and affiliation](#trademarks-and-affiliation) - do not remove it
 from a template, and add it to any new surface that stands on its own.
@@ -872,13 +908,13 @@ the operator said yes.
 uv run pytest                          # full suite
 uv run pytest tests/test_waivers.py    # one file
 uv run pytest tests/test_webapp_api.py # the web application
-uvx ruff check .                       # linting, as CI runs it
+uvx ruff@0.17.8 check .                # linting, as CI runs it
 uv run mypy --config-file mypy.ini     # type checking
 cd ansible && ansible-lint             # must be run from ansible/
 python scripts/security_advisories.py --check   # every Security entry decided
 python scripts/check_pull_request.py --base origin/main  # changelog and version guard
-npx @biomejs/biome@2.5.13 lint                  # frontend scripts, rules in biome.jsonc
-uvx zizmor@1.30.1 .github/workflows             # workflow security audit
+npx @biomejs/biome@2.6.12 lint                 # frontend scripts, rules in biome.jsonc
+GH_TOKEN="$(gh auth token)" uvx zizmor@1.33.1 .github/workflows  # workflow security audit, online like CI
 ```
 
 CI also runs actionlint, shellcheck on every tracked `*.sh`, hadolint on the

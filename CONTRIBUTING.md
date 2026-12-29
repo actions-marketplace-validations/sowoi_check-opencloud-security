@@ -52,6 +52,9 @@ If you haven't already, install the `uv` package manager (or your preferred inst
 pipx install uv
 ```
 
+It needs to be uv 0.14.0 or newer, the `required-version` in `pyproject.toml`.
+An older uv refuses to run in this repository. CI installs exactly that floor.
+
 ### 2. Register the merge drivers
 
 Once per clone:
@@ -270,7 +273,7 @@ We use Ruff for linting and code formatting checks.
 
 To run the linting check:
 ```
-uvx ruff check
+uvx ruff@0.17.8 check
 ```
 
 ## Changelog entries
@@ -325,7 +328,8 @@ shipped: true
 severity: high        # low | medium | high | critical
 package: plugin       # plugin (on PyPI) or web (the release tarball)
 introduced: "1.0.0"
-fixed: "1.17.0"
+changelog_version: unreleased   # the release writes its number in
+fixed: unreleased
 ```
 
 or, just as valid an answer:
@@ -397,5 +401,5 @@ revert afterwards:
 
 ```shell
 python scripts/release_notes.py --version 0.0.0 --date 2000-01-01
-git checkout CHANGELOG.md RELEASE.md
+git restore CHANGELOG.md RELEASE.md
 ```

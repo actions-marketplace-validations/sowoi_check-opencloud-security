@@ -11,7 +11,7 @@ from __future__ import annotations
 import copy
 import json
 import os
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
@@ -27,13 +27,17 @@ from opencloud_local_scan.fleet import (
 )
 from opencloud_local_scan.releases import ReleaseSettings
 from opencloud_local_scan.scanner import ScannerSettings, scan
-from opencloud_local_scan.versions import load_release_schedule
 from tests.fake_opencloud import FakeOpenCloud, InstanceBehaviour
+from tests.frozen_schedule import FROZEN_SCHEDULE
 
 SETTINGS = ScannerSettings(
-    scheme="http", timeout=3, check_debug_ports=False, include_bundled_db=True
+    scheme="http",
+    timeout=3,
+    check_debug_ports=False,
+    include_bundled_db=True,
+    release_schedule=FROZEN_SCHEDULE,
 )
-NOW = datetime(2026, 9, 24, 12, 0, tzinfo=timezone.utc)
+NOW = datetime(2026, 9, 24, 12, 0, tzinfo=UTC)
 
 
 @pytest.fixture(scope="module")
@@ -70,7 +74,7 @@ def _summary(tmp_path: Path, *documents, **options) -> dict:
     for index, document in enumerate(documents):
         _write(tmp_path, f"report-{index}.json", document)
     reports, skipped = load_reports([tmp_path])
-    options.setdefault("schedule", load_release_schedule())
+    options.setdefault("schedule", FROZEN_SCHEDULE)
     return summarise(reports, skipped=skipped, now=NOW, **options)
 
 
@@ -282,7 +286,7 @@ def test_waiver_deadlines_are_ordered_by_moment_not_by_their_spelling(tmp_path, 
     """
     berlin = timezone(timedelta(hours=2))
     first = datetime(2026, 9, 30, 10, 0, tzinfo=berlin)
-    second = datetime(2026, 9, 30, 9, 0, tzinfo=timezone.utc)
+    second = datetime(2026, 9, 30, 9, 0, tzinfo=UTC)
     summary = _summary(
         tmp_path,
         _as(scanned, "a.example.com", waivers=[_waiver("exposed:*", second, ["exposed:/.env"])]),

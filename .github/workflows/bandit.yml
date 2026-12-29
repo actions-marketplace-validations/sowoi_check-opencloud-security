@@ -36,13 +36,14 @@ jobs:
 
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
       - name: Install uv
-        uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
+          resolution-strategy: lowest
           enable-cache: true
 
       # Medium severity and medium confidence: the same thresholds the
@@ -50,10 +51,11 @@ jobs:
       # because a fixture is allowed to do things production code may not.
       # --exit-zero keeps the report advisory; the Security tab is where it is
       # read, and a finding should not block an unrelated pull request.
+      # Both packages are pinned so /preflight runs the same Bandit locally.
       - name: Run Bandit
         run: >
-          uvx --with bandit-sarif-formatter
-          bandit --recursive .
+          uvx --with bandit-sarif-formatter==1.1.1
+          bandit@1.9.4 --recursive .
           --severity-level medium
           --confidence-level medium
           --exclude ./tests,./secrets,./.venv
@@ -71,7 +73,7 @@ jobs:
       # expects. On push and schedule these are refs/heads/main and its commit,
       # which is what the action would have derived anyway.
       - name: Upload the SARIF report
-        uses: github/codeql-action/upload-sarif@b96794f015dfd88f77b49b1c93e0fa7110f94c63 # v4.38.0
+        uses: github/codeql-action/upload-sarif@1bd86f2fdb4b86187fa4059f16f31a3202acc9ea # v4.39.4
         with:
           sarif_file: bandit-results.sarif
           category: bandit

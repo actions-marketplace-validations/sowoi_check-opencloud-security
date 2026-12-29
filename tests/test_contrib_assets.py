@@ -24,6 +24,7 @@ import yaml
 
 from opencloud_local_scan.prometheus import render
 from tests.fake_opencloud import FakeOpenCloud
+from tests.frozen_schedule import FROZEN_SCHEDULE_ENV
 from tests.test_e2e_cli import PLUGIN, coverage_environment
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -184,6 +185,12 @@ def _run_local_check(**environment: str) -> subprocess.CompletedProcess:
             "COS_UPDATE_SOURCE": "off",
             "COS_SCANNER_SCHEME": "http",
             "COS_SCANNER_CHECK_DEBUG_PORTS": "false",
+            # The bundled advisory database only ever gains entries, and the fake
+            # runs a real release number. Without this, the next advisory
+            # published for 7.2.3 regrades every healthy instance in the suite.
+            # A test about advisories passes COS_SCANNER_BUNDLED_DB itself.
+            "COS_SCANNER_BUNDLED_DB": "false",
+            **FROZEN_SCHEDULE_ENV,
             **coverage_environment(),
             **environment,
         },

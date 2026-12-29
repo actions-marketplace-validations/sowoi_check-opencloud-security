@@ -25,10 +25,12 @@ from __future__ import annotations
 
 import asyncio
 import os
+import re
 import threading
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -55,6 +57,12 @@ from webapp.settings import WebSettings
 
 BROWSERS = ("webkit", "firefox", "chromium")
 BROWSER = os.environ.get("PLAYWRIGHT_BROWSER", "webkit")
+
+#: Where a failed test's Playwright trace goes. Unset - the default, and every
+#: local run - records nothing. The CI job sets it and uploads the directory
+#: when a test fails, so a page that hung on the runner can be replayed with
+#: `playwright show-trace` instead of guessed at.
+TRACE_DIR = os.environ.get("PLAYWRIGHT_TRACE_DIR", "")
 MEMORY_URL = "memory://browser-tests"
 # Nothing listens on the discard port; only loopback bypasses the proxy.
 DEAD_PROXY = {"server": "http://127.0.0.1:9", "bypass": "127.0.0.1,localhost,[::1]"}
@@ -62,9 +70,18 @@ DESKTOP = {"width": 1280, "height": 900}
 PHONE = {"width": 390, "height": 844}
 
 
+# The hardened and the weak profile must differ by their configuration alone,
+# and the bundled advisory database only ever grows: the fake's stock 7.2.3
+# gained one in November 2026, which capped both at the same grade, and 9.1.0
+# two in December. They run a release no bundled advisory covers;
+# test_webapp_browser_e2e checks it.
+UNAFFECTED_RELEASE = "9.3.0"
+
+
 def instance(profile: str) -> FakeOpenCloud:
     """A fake OpenCloud instance playing a named profile (not started)."""
     behaviour = InstanceBehaviour()
+    behaviour.status_payload["productversion"] = UNAFFECTED_RELEASE
     if profile == "eol":
         behaviour.status_payload["productversion"] = "2.3.0"
     elif profile == "weak":
@@ -178,6 +195,23 @@ document.addEventListener('securitypolicyviolation', (event) => {
 """
 
 
+#: NS_BINDING_ABORTED, as Firefox prints it in a failed font download.
+_ABORTED = "status=2152398850"
+
+
+def aborted_font_download(text: str) -> bool:
+    """
+    Firefox reporting a font download that a navigation cut short.
+
+    A web font is fetched when text first needs it, which can be after the
+    load event. A test that reloads or moves on in that moment aborts the
+    download, and Firefox logs it as an error. It is the test leaving, not
+    the page failing - a font that does not load at all still fails with
+    another status and is still reported.
+    """
+    return "downloadable font: download failed" in text and _ABORTED in text
+
+
 @dataclass
 class PageWatch:
     """What a page said while a test used it: console errors, crashes, CSP violations, stray requests."""
@@ -194,7 +228,7 @@ class PageWatch:
         page.on("request", self._request)
 
     def _console(self, message: Any) -> None:
-        if message.type == "error":
+        if message.type == "error" and not aborted_font_download(message.text):
             self.console_errors.append(message.text)
 
     def _request(self, request: Any) -> None:
@@ -284,11 +318,28 @@ def watch_fixture() -> PageWatch:
     return PageWatch()
 
 
+def trace_path(directory: str, nodeid: str) -> Path:
+    """One file per test, named after it, safe on any file system."""
+    return Path(directory) / (re.sub(r"[^\w.-]+", "_", nodeid).strip("_") + ".zip")
+
+
 @pytest.fixture(name="page")
-def page_fixture(browser: Any, watch: PageWatch) -> Iterator[Any]:
+def page_fixture(browser: Any, watch: PageWatch, request: pytest.FixtureRequest) -> Iterator[Any]:
     """A desktop page whose console, errors and requests are watched."""
     page = new_page(browser, watch)
+    # The call phase's report is logged before teardown runs, so a failure of
+    # this test has already been counted when the trace is stopped below.
+    failures_before = request.session.testsfailed
+    if TRACE_DIR:
+        page.context.tracing.start(screenshots=True, snapshots=True)
     yield page
+    if TRACE_DIR:
+        if request.session.testsfailed > failures_before:
+            path = trace_path(TRACE_DIR, request.node.nodeid)
+            path.parent.mkdir(parents=True, exist_ok=True)
+            page.context.tracing.stop(path=str(path))
+        else:
+            page.context.tracing.stop()
     page.context.close()
 
 

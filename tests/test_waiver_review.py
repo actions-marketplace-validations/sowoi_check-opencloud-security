@@ -13,7 +13,7 @@ Every review is decided against a clock the test supplies.
 from __future__ import annotations
 
 import json
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -32,10 +32,11 @@ from opencloud_local_scan.waivers import (
     next_expiry,
     parse_waiver,
     review,
+    scan_clock,
 )
 from tests.fake_opencloud import FakeOpenCloud, InstanceBehaviour
 
-NOW = datetime(2026, 9, 24, 12, 0, tzinfo=timezone.utc)
+NOW = datetime(2026, 9, 24, 12, 0, tzinfo=UTC)
 AT = "2026-09-24T12:00:00Z"
 
 
@@ -198,7 +199,7 @@ def test_every_permanent_waiver_gets_a_temporary_replacement_to_copy():
     suggested = item.suggestion.split("'")[1]
     replacement = parse_waiver(suggested.replace("<why this is accepted>", "A reason"))
     assert replacement.pattern == "exposed:*"
-    assert replacement.expires_at == datetime(2026, 12, 23, tzinfo=timezone.utc)
+    assert replacement.expires_at == datetime(2026, 12, 23, tzinfo=UTC)
 
 
 def test_a_blanket_permanent_waiver_is_called_out():
@@ -217,7 +218,13 @@ def test_items_are_ordered_by_kind():
 
 def test_the_next_expiry_agrees_with_the_plugins_warning(tmp_path):
     """The review and --waiver-warning must never disagree about a deadline."""
-    waivers = (_temporary("exposed:/.env", 10), _temporary("reverseProxyDetected", 20))
+    # The scan judges its waivers by the real clock, so a fixed NOW would let
+    # the ten-day waiver expire in the scan once the calendar passes it.
+    now = scan_clock()
+    waivers = (
+        Waiver("exposed:/.env", now + timedelta(days=10), "Accepted for now"),
+        Waiver("reverseProxyDetected", now + timedelta(days=20), "Accepted for now"),
+    )
     settings = ScannerSettings(
         scheme="http",
         timeout=3,
@@ -230,7 +237,7 @@ def test_the_next_expiry_agrees_with_the_plugins_warning(tmp_path):
             instance.host, settings=settings, release_settings=ReleaseSettings(mode="off")
         )
 
-    outcome = review(waivers, NOW, result=document)
+    outcome = review(waivers, now, result=document)
 
     assert {"exposed:/.env", "reverseProxyDetected"} <= set(failing_checks(document))
     assert outcome.upcoming == next_expiry(document["waivers"])

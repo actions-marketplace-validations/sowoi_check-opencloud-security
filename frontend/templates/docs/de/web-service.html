@@ -103,7 +103,7 @@ die öffentliche Basis-URL:</p>
 <h3 id="without-containers">Ohne Container</h3>
 <p>Starte aus dem Checkout Redis, Webanwendung und Worker getrennt:</p>
 <pre><code class="language-bash">pip install &quot;.[web,mcp]&quot;    # the mcp extra is optional; it serves /mcp
-redis-server &amp;
+valkey-server &amp;
 COS_WEB_REDIS_URL=redis://127.0.0.1:6379/0 python -m webapp.tasks &amp;
 COS_WEB_REDIS_URL=redis://127.0.0.1:6379/0 \
     uvicorn webapp.app:app --host 127.0.0.1 --port 8811
@@ -788,7 +788,7 @@ sudo chown 10001 /srv/opencloud-scan/audit
 </code></pre>
 <p>Bei Rootless Docker setze die Eigentumsrechte innerhalb des User-Namespace:</p>
 <pre><code class="language-bash">docker run --rm --user 0 --entrypoint chown \
-  -v /srv/opencloud-scan/audit:/target redis:8.10-alpine 10001 /target
+  -v /srv/opencloud-scan/audit:/target valkey/valkey:9.2-alpine 10001 /target
 </code></pre>
 <p>Verwende ein anderes Verzeichnis als für Redis, das mit anderer UID schreibt.</p>
 <h4 id="letting-the-hosts-logrotate-keep-it">Rotation durch logrotate</h4>
@@ -948,7 +948,7 @@ oder Formate mit <strong>404</strong>.</p>
 </code></pre>
 <p>Das Badge enthält nur Note und zugehörige Farbe, keine Zieladresse oder
 Versionsangaben. Es nutzt keine externen Badge-Dienste oder Schriften.
-Es bleibt genau so lange abrufbar wie der Scan: <strong>200</strong> nach Abschluss,
+Es bleibt so lange abrufbar wie der Scan: <strong>200</strong> nach Abschluss,
 <strong>409</strong> während des Scans, <strong>404</strong> nach Ablauf oder bei unbekannter UUID.
 <code>Cache-Control: no-store</code> verhindert eine vorgesehene Zwischenspeicherung.</p>
 <p>Damit eignet es sich für einen aktuell bearbeiteten Bericht oder ein Ticket.

@@ -18,6 +18,7 @@ import pytest
 
 from tests.conftest import coverage_environment
 from tests.fake_opencloud import DEFAULT_CSP_UNSAFE, FakeOpenCloud, InstanceBehaviour
+from tests.frozen_schedule import FROZEN_SCHEDULE_ENV
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
 PLUGIN = REPO_ROOT / "check_opencloud_security.py"
@@ -37,6 +38,14 @@ def run_plugin(*args: str, env: dict[str, str] | None = None) -> subprocess.Comp
         "COS_UPDATE_SOURCE": "off",
         "COS_SCANNER_SCHEME": "http",
         "COS_SCANNER_CHECK_DEBUG_PORTS": "false",
+        # The bundled advisory database only ever gains entries, and the fake
+        # runs a real release number. Without this, the next advisory
+        # published for 7.2.3 regrades every healthy instance in the suite.
+        # A test about advisories passes COS_SCANNER_BUNDLED_DB itself.
+        "COS_SCANNER_BUNDLED_DB": "false",
+        # The bundled release schedule refreshes itself daily, so the fake's
+        # 7.2.3 is judged against a frozen copy (tests/frozen_schedule.py).
+        **FROZEN_SCHEDULE_ENV,
         **coverage_environment(),
         **(env or {}),
     }
@@ -61,6 +70,10 @@ def run_scanner(*args: str) -> subprocess.CompletedProcess:
         env={
             "PATH": "/usr/bin:/bin",
             "PYTHONPATH": str(REPO_ROOT),
+            # Same reason as run_plugin: no verdict here may hang on what
+            # OpenCloud published this week.
+            "COS_SCANNER_BUNDLED_DB": "false",
+            **FROZEN_SCHEDULE_ENV,
             **coverage_environment(),
         },
         check=False,

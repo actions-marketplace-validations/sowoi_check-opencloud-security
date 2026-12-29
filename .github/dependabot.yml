@@ -11,6 +11,16 @@ updates:
       interval: "monthly"
     cooldown:
       default-days: 7
+    # pyproject.toml holds playwright below 1.64, whose WebKit reports a CSP
+    # violation for every <select>; a pull request past it could only fail.
+    ignore:
+      - dependency-name: "playwright"
+        versions: [">=1.64"]
+      # arq requires redis[hiredis]<6, so redis 6 and later cannot resolve and
+      # every monthly run failed on it. Lift this when arq raises its bound,
+      # together with the "<6" in pyproject.toml.
+      - dependency-name: "redis"
+        versions: [">=6"]
 
   # Pinned actions go stale quietly, and the way that surfaces is a runner
   # deprecation warning on every job. Let Dependabot raise it instead.
@@ -20,9 +30,15 @@ updates:
       interval: "monthly"
     cooldown:
       default-days: 7
+    # init, analyze and upload-sarif must run the same version; separate
+    # pull requests for them can only fail CodeQL one at a time.
+    groups:
+      codeql-action:
+        patterns:
+          - "github/codeql-action*"
 
   # The web application's images: the Python base and the uv stage of
-  # docker/Dockerfile.web, and the Redis image in docker/docker-compose.yml.
+  # docker/Dockerfile.web, and the Valkey image in docker/docker-compose.yml.
   - package-ecosystem: "docker"
     directory: "/docker"
     schedule:

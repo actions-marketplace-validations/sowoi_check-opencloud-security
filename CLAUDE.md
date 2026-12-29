@@ -34,14 +34,15 @@ that same local scanner for a URL a stranger submits.
 ## Commands
 
 ```bash
-uv run pytest                                       # full suite (~75s)
+uv run pytest                                       # full suite (~8 min locally; CI runs it in slices of ~5 min)
+uv run pytest --shard 2/4                           # one slice, as the CI job "python 2/4" runs it
 uv run pytest tests/test_webapp_api.py              # the web application (no Redis needed)
 uv run playwright install webkit                    # once: the browser for the tests below and the MCP server
 uv run pytest tests/test_webapp_browser_*.py        # the frontend in a real browser (ADR 0061)
-uvx ruff check .                                    # linting, as CI runs it
+uvx ruff@0.17.8 check .                             # linting, as CI runs it
 uv run mypy --config-file mypy.ini                  # type checking
 cd ansible && ansible-lint                          # must be run from ansible/
-uv run nox                                          # full suite on Python 3.10-3.14
+uv run nox                                          # full suite on Python 3.11-3.15
 python scripts/build_web_bundle.py                  # builds the web release tarball
 python scripts/build_wizard_release.py              # builds the stamped setup-wizard.py a release attaches
 uv build && python scripts/build_distro_packages.py # builds the .deb and .rpm (needs nfpm)
@@ -49,9 +50,10 @@ python scripts/embed_wizard_blueprints.py           # after editing authentik/bl
 python scripts/update_golden_corpus.py --check      # the frozen verdicts still match
 python scripts/check_documentation_links.py         # re-checks documented OpenCloud links
 python scripts/security_advisories.py --check       # every ### Security entry is decided
+python scripts/check_tool_pins.py                   # CI tool pins behind their latest release (--list: offline)
 python scripts/check_pull_request.py --base origin/main  # changelog entries and the version guard (local only)
-npx @biomejs/biome@2.5.13 lint                     # frontend scripts (biome.jsonc)
-uvx zizmor@1.30.1 .github/workflows                 # workflow security audit
+npx @biomejs/biome@2.6.12 lint                    # frontend scripts (biome.jsonc)
+GH_TOKEN="$(gh auth token)" uvx zizmor@1.33.1 .github/workflows  # workflow security audit, online like CI
 cd docker && docker compose up --build              # web + worker + redis, locally
 ```
 
@@ -62,9 +64,13 @@ Notes that will otherwise cost you time:
   [ADR 0068](adr/0068-chromium-is-a-third-browser-test-engine-behind-the-dead-proxy.md) -
   and always behind the dead proxy in `tests/browser_support.py`. The `playwright`
   MCP server in `.mcp.json` is the same reviewed package, loopback only.
+- **Firefox does not start inside Claude Code's sandbox.** It fails with
+  `Could not find profile folder` and every test errors at launch. WebKit and
+  Chromium run fine there. To reproduce a Firefox failure from CI, run
+  `PLAYWRIGHT_BROWSER=firefox` outside the sandbox; the browser build is fine.
 - Only `ruff check` is enforced, **never `ruff format`** — do not reformat the tree.
 - `ansible-lint` is clean only from inside `ansible/`; from the repo root it reports false positives.
-- `requires-python = ">=3.10"`: no `tomllib`, no 3.11+ syntax, no backslashes inside f-string expressions.
+- `requires-python = ">=3.11"`: `tomllib` is fine, but no 3.12+ syntax - no backslashes inside f-string expressions, no `type` statements.
 - Web tests need the `web` extra and the `test` dependency group, and run with `COS_WEB_REDIS_URL=memory://` (an in-process Redis stand-in) — no real Redis server needed.
 - `subprocess` calls carry `# nosec B404/B603` comments for Bandit (CI runs it) — follow the existing style in `secrets.py`, `selfupdate.py`, `scripts/release_notes.py`.
 
@@ -161,7 +167,9 @@ CLI flags    ───┘        (flat COS_ names)     (builds)       (dataclass
   from published sources (`webapp/schedule.py`, `webapp/advisories.py`) and
   may only *gain* knowledge, never lose it on a bad fetch. See
   [ADR 0016](adr/0016-the-release-schedule-refreshes-itself.md) and
-  [ADR 0017](adr/0017-the-advisory-database-refreshes-itself.md).
+  [ADR 0017](adr/0017-the-advisory-database-refreshes-itself.md); a fix a
+  feed names inside a known advisory range refines it
+  ([ADR 0082](adr/0082-a-fix-named-inside-a-known-range-refines-it.md)).
 - **MCP (`webapp/mcp_server.py`) calls this service's own HTTP API
   in-process**, never internals directly — that's what makes the SSRF guard,
   rate limit, cooldown, and queue apply to agents the same as browsers. See

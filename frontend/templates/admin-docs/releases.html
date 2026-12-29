@@ -31,535 +31,478 @@
 
 <nav class="docs-toc card section-gap" aria-label="{{ t('docs.guide.toc.aria') }}" data-reveal>
   <p class="kicker">{{ t('docs.guide.toc.heading') }}</p>
-  <a href="#1312-2026-09-25" lang="en">[1.31.2] - 2026-09-25</a>
-  <a href="#1311-2026-09-24" lang="en">[1.31.1] - 2026-09-24</a>
-  <a href="#1310-2026-09-24" lang="en">[1.31.0] - 2026-09-24</a>
-  <a href="#1302-2026-09-24" lang="en">[1.30.2] - 2026-09-24</a>
-  <a href="#1301-2026-09-23" lang="en">[1.30.1] - 2026-09-23</a>
-  <a href="#1300-2026-09-22" lang="en">[1.30.0] - 2026-09-22</a>
-  <a href="#1293-2026-09-22" lang="en">[1.29.3] - 2026-09-22</a>
-  <a href="#1292-2026-09-22" lang="en">[1.29.2] - 2026-09-22</a>
-  <a href="#1291-2026-09-21" lang="en">[1.29.1] - 2026-09-21</a>
-  <a href="#1290-2026-09-21" lang="en">[1.29.0] - 2026-09-21</a>
+  <a href="#1336-2026-12-23" lang="en">[1.33.6] - 2026-12-23</a>
+  <a href="#1335-2026-12-17" lang="en">[1.33.5] - 2026-12-17</a>
+  <a href="#1334-2026-12-17" lang="en">[1.33.4] - 2026-12-17</a>
+  <a href="#1333-2026-12-17" lang="en">[1.33.3] - 2026-12-17</a>
+  <a href="#1332-2026-11-12" lang="en">[1.33.2] - 2026-11-12</a>
+  <a href="#1331-2026-11-10" lang="en">[1.33.1] - 2026-11-10</a>
+  <a href="#1330-2026-11-10" lang="en">[1.33.0] - 2026-11-10</a>
+  <a href="#1322-2026-11-05" lang="en">[1.32.2] - 2026-11-05</a>
+  <a href="#1321-2026-11-04" lang="en">[1.32.1] - 2026-11-04</a>
+  <a href="#1320-2026-10-19" lang="en">[1.32.0] - 2026-10-19</a>
 </nav>
 
 <article class="docs-article card section-gap" data-reveal lang="en">
-<h2 id="1312-2026-09-25">[1.31.2] - 2026-09-25</h2>
-<h3 id="security">Security</h3>
-<ul>
-<li><strong>The erasure credential throttle counts an IPv6 client by its /64.</strong> Failed
-  guesses at the <code>DELETE /api/purge</code> token were counted per single address,
-  while every other limit counts an IPv6 client by the /64 it is handed - so
-  rotating the interface identifier bought five fresh guesses each time. The
-  32-character minimum on the token kept guessing impractical regardless.</li>
-<li><strong>The scan service refuses a guessable token on a wide bind.</strong> Serving
-  anywhere but loopback required a token but accepted any non-empty one -
-  <code>--token a</code>, or the placeholder <code>secrets/scanner_token.example</code> ships with -
-  and nothing counts failed attempts, so a short token let anybody who reached
-  the port make it scan whatever they named. Such a bind now needs a token of
-  at least 32 characters that is not that placeholder, or it refuses to start.
-  <code>openssl rand -hex 32</code>, which every guide already uses, is unaffected.</li>
-</ul>
-<h3 id="fixed">Fixed</h3>
-<ul>
-<li><strong>A check only one of two scans made is no longer called new or resolved.</strong>
-  Comparisons read a finding missing from the earlier scan as passing, so a
-  check added by a newer scanner - or by turning the extra checks on - was
-  reported as a regression of the instance, and a check the later scan no
-  longer made as fixed. The baseline, <code>check-opencloud-scanner diff</code>, the web
-  comparison and <code>compare_scans</code> now list these as newly measured or no
-  longer measured, based on each scan's coverage block, and the explanation
-  files them as scanner changes. A newly measured failure still alerts, and
-  <code>--warn-on-new</code> still does not suppress it. A report or baseline that does
-  not list its checks is compared as before. See ADR 0079.</li>
-<li>Aligned the report expiry footer, warning and live countdown to round remaining
-  minutes up consistently in every language.</li>
-<li><strong>A comparison page rounds its expiry up too.</strong> It rounded the minutes
-  left down, so it announced one minute fewer than the result page would.</li>
-</ul>
-<h3 id="documentation">Documentation</h3>
-<ul>
-<li>
-<p>Added German, Spanish and French operator architecture and operations documentation, including
-  localized document navigation and operator search. Section anchors and commands
-  remain aligned with English; ADRs and release-note bodies remain English.</p>
-</li>
-<li>
-<p>Clarified grouped remediation, upgrade estimates, report expiry and operator
-  messages in English, German, Spanish and French. A simulated upgrade whose
-  grade is limited by findings no longer implies that the grade cannot improve.
-  Count labels also read correctly for a single finding.</p>
-</li>
-<li>Expanded all-language tests for remediation groups, upgrade estimates,
-  escaped version strings, singular and plural expiry warnings, and the
-  translated decision-record interface around English source documents.</li>
-<li><strong>Decision records are never translated.</strong> ADR 0077 records that every
-  record in <code>adr/</code> exists in English only, and once: the operator area shows
-  it untranslated in every locale, and translation work leaves <code>adr/</code> alone.</li>
-<li><strong>Changelogs and release notes are never translated.</strong> ADR 0078 records
-  that <code>CHANGELOG.md</code>, <code>RELEASE.md</code> and the GitHub release body exist in
-  English only, and that the operator area's Releases tab shows them
-  untranslated in every locale.</li>
-</ul>
-<h2 id="1311-2026-09-24">[1.31.1] - 2026-09-24</h2>
+<h2 id="1336-2026-12-23">[1.33.6] - 2026-12-23</h2>
 <h3 id="changed">Changed</h3>
 <ul>
-<li><strong>The coverage warning's alert line is now covered by mutation testing.</strong>
-  <code>tests/test_coverage_regression.py</code> drives <code>_apply_baseline</code> in process but
-  was missing from the mutmut selection, so eleven mutants of the branch that
-  lifts an OK to WARNING when a measured check turns inconclusive survived.
-  It is now listed, and its test asserts the whole alert line: three of those
-  mutants left <code>OK:</code> inside the WARNING message without a test noticing.</li>
+<li><strong>The signed-in stack runs Postgres 18.7.</strong> The setup wizard and
+  <code>docker/docker-compose.authentik.yml</code> pinned <code>postgres:18.6-alpine</code> for
+  authentik's database; 18.7 is the PostgreSQL project's current security
+  release for that line and fixes CVE-2026-120145 among others. It is a minor
+  update: the data directory stays as it is and no dump and restore is needed.
+  <strong>Upgrade note:</strong> a stack the wizard generated earlier keeps the tag it wrote,
+  and Watchtower cannot move a pinned tag. Change the image line of
+  <code>authentik_postgresql</code> to <code>postgres:18.7-alpine</code>, take a <code>pg_dumpall</code> first,
+  then run <code>docker compose up -d</code>.</li>
+</ul>
+<h2 id="1335-2026-12-17">[1.33.5] - 2026-12-17</h2>
+<h3 id="fixed">Fixed</h3>
+<ul>
+<li><strong>A patched release is no longer rated critical by a range stored before the
+  fix.</strong> The repository parser before 1.33.3 read GHSA-wj8x-m9gv-8fw9
+  (<code>&gt;= 5.0.0</code>, fixes only in the patched list) as "5.0.0, never fixed". A web
+  application that refreshed in that window stored the open-ended range in
+  Redis, and because a refresh keeps every range it has seen (ADR 0017),
+  the corrected ranges were only added beside it: 9.3.0, the patched and
+  newest rolling release, was still told to update away from a critical
+  advisory. The same kept an old <code>1.0.0 up to 9.1.0</code> range of
+  GHSA-p6cc-4vh9-2hjq that flagged the patched 7.2.5. A known range is now
+  replaced when the feed's ranges start where it starts and all end inside
+  it - the feed has named fixes within it - on a refresh and when the
+  bundled file is merged on read, so an upgraded deployment is right before
+  its next refresh. A range whose start moves later is still kept. See
+  <a href="{{ admin_path }}/decisions/0082-a-fix-named-inside-a-known-range-refines-it">ADR 0082</a>.</li>
+<li><strong>The update step no longer says "Update from 9.3.0 to 9.3.0".</strong> When the
+  newest release the scan knows of is the installed one and it is still
+  rated down, the step says that no release fixes it yet and names no
+  target version.</li>
+</ul>
+<h2 id="1334-2026-12-17">[1.33.4] - 2026-12-17</h2>
+<h3 id="changed_1">Changed</h3>
+<ul>
+<li><strong>The CI tools are current again</strong> (#209). <code>scripts/check_tool_pins.py</code>
+  found seven pins behind their latest release. Each is raised wherever it
+  is written (workflows, <code>CLAUDE.md</code>, <code>AGENTS.md</code>, <code>CONTRIBUTING.md</code>, the
+  preflight skill, <code>docker/</code>):</li>
+<li>ruff 0.17.4 → 0.17.7</li>
+<li>zizmor 1.32.0 → 1.33.1</li>
+<li>Biome 2.6.6 → 2.6.11, including the schema in <code>biome.jsonc</code></li>
+<li>shellcheck 0.11.0 → 0.12.0</li>
+<li>hadolint 2.15.1 → 2.16.1</li>
+<li>nfpm 2.48.0 → 2.49.2, which fixes two nfpm advisories of its own
+    (GHSA-cfgx-mprf-xh64, GHSA-839m-5qhj-w4rm) that the packages built
+    here, with metadata of our own and no SRPM, were not exposed to</li>
+<li>uv 0.13.7 → 0.13.15, as <code>required-version</code> and in the <code>docker/</code> images
+    alike</li>
+</ul>
+<p>The SHA-256 of each downloaded binary (shellcheck, hadolint, nfpm) is the
+  digest GitHub records for the release asset, checked against the
+  downloaded file and, for nfpm, its <code>checksums.txt</code>. The new ruff, zizmor
+  and Biome find nothing in the repository; shellcheck and hadolint add
+  checks and run on the pull request. nfpm 2.49.2 replaces its <code>.deb</code>
+  archive writer, so the <code>.deb</code> built on the pull request is worth a look
+  before the release. A local uv older than 0.13.15 now refuses to run here.</p>
+<h2 id="1333-2026-12-17">[1.33.3] - 2026-12-17</h2>
+<h3 id="security">Security</h3>
+<ul>
+<li><strong>The web container image ships dnspython 2.9.2.</strong> <code>uv.lock</code> pinned
+  dnspython 2.9.0 (GHSA-vvf4-9x63-8xvv, CVE-2026-128089: excessive memory
+  and CPU use), and the web image installs exactly what <code>uv.lock</code> pins.
+  sigstore pulls it in for the <code>signing</code> extra through pydantic's <code>email</code>
+  extra and email-validator. The PyPI package does not pin dnspython and
+  picks up the fixed release on its own; the plugin image does not install
+  the <code>signing</code> extra. This also turns the Supply-chain checks green again.</li>
+</ul>
+<h3 id="changed_2">Changed</h3>
+<ul>
+<li><strong>The signed-in stack runs authentik 2026.11.1.</strong> The setup wizard and
+  <code>docker/docker-compose.authentik.yml</code> pinned 2026.8.5; <code>AUTHENTIK_TAG</code>
+  still overrides it. 2026.11 does not start without a base URL, so both
+  Authentik containers now get <code>AUTHENTIK_WEB__BASE_URL</code>: the wizard's
+  Authentik address, and <code>AUTHENTIK_URL</code> in the hand-written compose file.
+  None of the stack's blueprints use what 2026.11 removed (<code>set_password()</code>
+  in expressions, property mappings returning something other than a
+  dictionary, tenants, RAC endpoints). A stack the wizard generated earlier
+  keeps its 2026.8 pin: a new series is pointed out, not taken. Move it to
+  2026.8.7 first, read authentik's 2026.11 release notes, back up its
+  database, then answer the image tag question with 2026.11.1.</li>
 </ul>
 <h3 id="fixed_1">Fixed</h3>
 <ul>
-<li><strong>The web report no longer offers "What gets you to A+" under an A+.</strong> When
-  no step in the remediation plan raises the grade, because the instance
-  already has the top grade or something no setting can change holds it down,
-  the plan is headed "Still worth fixing, the grade stays A+" (or whichever
-  grade it holds) instead.
-  This applies to the dashboard, its contents list, and the PDF and HTML
-  exports, in all four languages.</li>
-<li><strong><code>check-opencloud-scanner fleet</code> lists waiver deadlines in the order they
-  end.</strong> Deadlines were sorted by their text, so a waiver written with a
-  <code>+02:00</code> offset could be listed after one that ends later in UTC.</li>
-<li><strong>The fleet summary's "Not covered" count counts each host once.</strong> A host
-  whose last scan failed long enough ago to be stale was counted twice.</li>
-<li><strong>The remediation plan no longer fails on a result document whose
-  <code>ratingExplanation.base</code> is <code>null</code>.</strong> The update step's detail is then left
-  empty, instead of <code>remediation_plan()</code> raising.</li>
+<li>
+<p><strong>A repository advisory with only a lower bound ends at its fixes again.</strong>
+  OpenCloud published GHSA-wj8x-m9gv-8fw9 (critical, CalDAV/CardDAV proxy
+  authentication bypass) as <code>&gt;= 5.0.0</code> and named the fixes 9.3.0, 9.1.2 and
+  7.2.7 only in its patched list. <code>repository_ranges</code> read the patched list
+  only when every bound was an upper one, so the advisory had no end and
+  covered every release from 5.0.0 on - the patched ones included, and the
+  versions the advisory tests invent. The daily advisory database workflow
+  failed on that since 2026-12-08, and the web application's own refresh
+  rated patched instances as critically vulnerable. A lone lower bound now
+  ends at each patched version above it, one range per release line, as an
+  upper bound with backports already did. The bundled database carries the
+  advisory and two more from 2026-12-08 (GHSA-5j99-3p8p-vpjm,
+  GHSA-wrv2-rmfx-j2jv).</p>
+</li>
+<li>
+<p><strong>The release schedule refresh reads the lifecycle page again.</strong> The
+  OpenCloud documentation now serves that page minified, without the end
+  tags HTML lets a page leave out (<code>&lt;/li&gt;</code>, <code>&lt;/th&gt;</code>, <code>&lt;/td&gt;</code>, <code>&lt;/tr&gt;</code>). The
+  parser waited for them, kept only the last tab label and no table row, and
+  refused the page with "did not yield a rolling and a production release
+  table". Both the weekly <code>update_release_schedule.py</code> workflow and the web
+  application's daily refresh failed this way and kept the schedule they
+  had. A label, cell or row now ends where a browser ends it, and each tab
+  takes only the first table inside it, so a table further down the page
+  cannot leak into the LTS tab.</p>
+</li>
+<li><strong>The test suite no longer rates the fake instance by this month's
+  releases.</strong> The bundled release schedule refreshes itself, and once 9.1
+  replaced 7.2 on the production track (2026-11-11) every test that expected
+  the fake's stock 7.2.3 to be healthy rated it F, so the unit tests and nox
+  failed on <code>main</code> without a code change. The tests now judge the fake
+  against a frozen copy of the schedule (<code>tests/frozen_release_schedule.json</code>),
+  in-process through <code>ScannerSettings(release_schedule=...)</code> and in a
+  subprocess through <code>COS_SCANNER_RELEASE_SCHEDULE</code>. Tests about the bundled
+  file itself still read it.</li>
 </ul>
-<h3 id="security_1">Security</h3>
+<h3 id="documentation">Documentation</h3>
 <ul>
-<li><strong>An empty listen address no longer counts as loopback for the scan
-  service.</strong> Binding <code>""</code> listens on every interface, but the check that
-  demands a token for anything but loopback let it through. The command line,
-  <code>COS_SERVICE_LISTEN</code> and the configuration file all fall back to
-  <code>127.0.0.1</code> when empty, so only a program calling <code>build_server()</code> or
-  <code>serve()</code> with <code>listen=""</code> could reach it.</li>
-<li><strong>The container images install the dependencies <code>uv.lock</code> pins, with their
-  hashes.</strong> Both <code>docker/Dockerfile</code> and <code>docker/Dockerfile.web</code> resolved
-  their dependencies from PyPI at build time, so an image could ship versions
-  that CI, <code>pip-audit</code> and the SBOM never saw.</li>
+<li>The link password policy reference moved on the OpenCloud documentation
+  site: <code>docs/admin/configuration/link-password-policy</code> is now
+  <code>docs/admin/configuration/sharing-and-federation/link-password-policy</code>
+  (hardening catalogue, <code>docs/authentication.md</code>, <code>docs/hardening.md</code> and
+  their translations).</li>
 </ul>
-<h2 id="1310-2026-09-24">[1.31.0] - 2026-09-24</h2>
-<h3 id="documentation_1">Documentation</h3>
+<h2 id="1332-2026-11-12">[1.33.2] - 2026-11-12</h2>
+<h3 id="changed_3">Changed</h3>
 <ul>
-<li>Polished scan progress, errors, downloads and sharing text in English,
-  German, Spanish and French. Corrected informal Spanish instructions and
-  clarified that saved downloads remain available after a scan expires.</li>
-<li>Updated all four web-service guides to describe every export format,
-  including offline HTML reports and remediation bundles. Expanded tests for
-  translated error pages, email drafts, link-free summaries and download links.</li>
-<li>Translation checks now catch additional Spanish forms of informal address
-  and report broken guide links at their original line numbers, ignoring
-  links shown only in code examples. Added regression tests for both cases.</li>
-</ul>
-<h3 id="added">Added</h3>
-<ul>
-<li><strong>Coverage regression alerts.</strong> With <code>--baseline</code>, a check that an earlier
-  run reached a conclusion on and that is <code>inconclusive</code> now raises an <code>OK</code> to
-  <code>WARNING</code>, even when the grade has not moved. The rating, its perfdata and
-  the findings are untouched: the scan saw less, the instance did not change.
-  The warning lasts until the check is measured again, <code>--warn-on-new</code> does
-  not suppress it, the webhook's <code>baseline_diff</code> carries the lost checks as
-  <code>coverage_regressed</code>, and the two-document comparison reports a
-  <code>coverageRegressed</code> scanner change. See ADR 0074 and
-  <a href="/documentation/baseline#coverage-regressions">Reporting only what changed</a>.</li>
-<li><strong>Grouped remediation plans.</strong> <code>remediationPlan.groups</code> places every open
-  finding in the system its fix is made in - the reverse proxy, the identity
-  provider, OpenCloud or the DNS zone - and merges the findings one edit
-  resolves into a single change: every missing header is one header block,
-  every exposed path one proxy rule, and the update closes every matching
-  advisory. Each change carries the rating it alone would give, replayed
-  through the rating function, and <code>groupSummary</code> names the changes that
-  resolve several findings at once. Shown by <code>--debug</code>, on the web dashboard
-  ("What to change where"), in the remediation bundle, and returned by the
-  <code>plan_remediation</code> MCP tool. See ADR 0075 and
-  <a href="/documentation/reference#grouped-by-where-the-change-is-made">What would raise the rating</a>.</li>
-<li><strong>Architecture decisions in the operator area.</strong> A new Decisions tab at
-  <code>/admin/decisions</code> lists every architecture decision record with its
-  status, and a filter narrows the list by number, title or status. Each
-  record opens as its own page in English, and links between records, or from
-  the Architecture tab, stay inside the area. The area's search now indexes
-  every record's full text. Like the rest of the area, the records are never
-  public: a stranger gets a 404, and they are absent from the public search,
-  the sitemap and <code>/documentation</code>.</li>
-<li><strong><code>check-opencloud-scanner review-waivers</code>.</strong> It reads the configured
-  waivers (<code>ignore_hardenings</code> and <code>temporary_waivers</code>, or the
-  <code>--ignore-hardening</code> and <code>--waive-until</code> values given to it) and lists five
-  kinds that need attention. <em>Expired</em> waivers no longer suppress anything.
-  <em>Expiring soon</em> ones run out within the <code>waiver_warning</code> window. <em>Unused</em>
-  ones match no failing check in a <code>--result</code> document, or with no document,
-  no identifier the scanner knows. <em>Overlapping</em> ones are already covered by
-  another waiver, such as a deadline hidden under a permanent <code>*</code>.
-  <em>Permanent</em> ones have no reason and no deadline. Each item has a suggested
-  cleanup, for a permanent waiver a <code>--waive-until</code> record to copy. The
-  command never changes the configuration. It exits <code>1</code> when it lists
-  anything, unless given <code>--exit-zero</code>, and <code>--format json</code> suits scripts. See
-  <a href="/documentation/scanner-cli#review-waivers---waivers-that-need-attention">the scanner command</a>.</li>
-<li><strong><code>check-opencloud-scanner fleet</code>.</strong> It turns saved <code>scan</code> result
-  documents into one summary of a fleet. Give it files, or directories that
-  it searches for <code>*.json</code>, and it keeps the newest report of each host. It
-  lists end-of-life releases and releases whose support ends soon. The
-  recorded version is placed in today's release schedule again, so a line
-  that closed after the report was written is listed too. It lists waivers
-  that let a failing check alert again within <code>--window</code> days (default
-  <code>30</code>), measured against today. It counts the failing findings that most
-  hosts share, and leaves out the ones no operator can change. Under missing
-  coverage it lists stale reports (<code>--stale-after</code>, default <code>7</code> days), failed
-  scans, checks the scans could not evaluate, and hosts named by <code>--expect</code>
-  or <code>--inventory</code> that have no report. The output is text, Markdown, JSON,
-  or one self-contained HTML page that fetches nothing. It never scans,
-  stores nothing and applies no threshold, so it exits <code>0</code> whenever it
-  printed a summary. See
-  <a href="/documentation/scanner-cli#fleet---a-dashboard-from-saved-results">the scanner command</a>.</li>
+<li><strong>The advisory database knows GHSA-p6cc-4vh9-2hjq.</strong> OpenCloud published
+  it as "DDoS Attac Vector through Crash in Search Service": an
+  authenticated user can crash the search service with a crafted search
+  query. When OpenCloud runs as a single binary, that takes down the whole
+  instance. It is rated medium and fixed in 4.0.9, 7.2.5 and 9.1.0, so the
+  scanner reports it for releases before 4.0.9, from 4.1.0 up to (but not
+  including) 7.2.5, and from 7.3.0 up to (but not including) 9.1.0.</li>
+<li><strong>The release schedule knows 9.1.0, 7.2.5 and 4.0.9.</strong> OpenCloud
+  published all three on 2026-11-11, but the lifecycle page does not list
+  them yet, so the generator could not pick them up. They were added by
+  hand: 9.1.0 opens the new rolling line 9.1, 7.2.5 is the current
+  production release and 4.0.9 the current LTS release. An instance still
+  on 9.0.0, 7.2.4 or 4.0.8 is now reported as behind its track.</li>
+<li><strong>A release no longer rolls back release-schedule entries the lifecycle
+  page does not list yet.</strong> The release workflow now runs
+  <code>scripts/update_release_schedule.py --never-older</code>: when the page names an
+  older current release for a track than the checked-in schedule, the file
+  is kept. Without the flag, as in the weekly refresh, the page still wins.</li>
 </ul>
 <h3 id="fixed_2">Fixed</h3>
 <ul>
-<li><strong>The <code>.deb</code> install smoke test survives a mirror caught mid-sync.</strong> When
-  the Ubuntu or Debian mirror lists a dependency it no longer serves (a
-  404), <code>packaging/tests/install-smoke.sh</code> refreshes the package index and
-  tries the install once more before the release dry run fails.</li>
+<li><strong>A backport named only in an advisory's patched list is no longer
+  reported as vulnerable.</strong> OpenCloud wrote GHSA-p6cc-4vh9-2hjq as
+  <code>&lt; 9.1.0</code> and listed 7.2.5 and 4.0.9 only under patched versions. The
+  repository advisory parser read those only when there was no range at
+  all, so it would have reported the patched 7.2.5 and 4.0.9 as affected.
+  A patched version below the upper bound now splits the range at its line,
+  the same way <code>&lt; 4.0.8, &lt; 7.2.0</code> already did.</li>
+<li><strong>The daily advisory refresh no longer fails on a real advisory.</strong> The
+  refresh tests made up advisories for versions such as 9.0.1 and assumed no
+  real advisory covered them. GHSA-p6cc-4vh9-2hjq did, so the refresh
+  workflow failed before it could open its pull request. The tests now use
+  versions far beyond any real release, and a new test fails with a clear
+  message if a bundled advisory ever covers one of them.</li>
+<li><strong>The suite no longer grades the fake OpenCloud by this week's
+  advisories.</strong> The fake reports 7.2.3, which GHSA-p6cc-4vh9-2hjq covers, so
+  about thirty tests about ratings, output formats and policies failed once
+  the advisory was bundled. The plugin and scanner runs in those tests now
+  leave the bundled database out (<code>COS_SCANNER_BUNDLED_DB=false</code>, or
+  <code>include_bundled_db=False</code>), and the tests about advisories turn it on
+  explicitly. The web report and browser tests run a release no advisory
+  covers and fail with a clear message if one ever does.</li>
 </ul>
-<h2 id="1302-2026-09-24">[1.30.2] - 2026-09-24</h2>
-<h3 id="changed_1">Changed</h3>
+<h2 id="1331-2026-11-10">[1.33.1] - 2026-11-10</h2>
+<h3 id="changed_4">Changed</h3>
 <ul>
-<li><strong>Tests now cover code that no test reached before.</strong> The advisory refresh
-  script <code>scripts/update_vulnerability_db.py</code> has tests. They prove that it
-  writes new advisories and that <code>--check</code> writes nothing. If the feed is
-  down, the script keeps the file. <code>scripts/verify_export.py</code> has tests too. They
-  prove that it refuses edited bytes, the wrong key and a missing key. The scan
-  child process in <code>webapp/scan_process.py</code> has tests for a rejected target, a
-  failed scan and a crash. A rejected target stays a rejection in the worker,
-  and a crash sends no exception text. The approval mode in
-  <code>webapp/approval.py</code> has tests that prove DNS never approves an address
-  target, and that a failed TXT lookup is a refusal.
-  <code>tests/test_verify_remediation.py</code> now makes sure that every extra check and
-  hardening flag of a full scan verifies to the same answer, not only three of
-  them.</li>
-</ul>
-<h3 id="documentation_2">Documentation</h3>
-<ul>
-<li>Clarified operator status, comparison results, monitoring instructions and
-  TLS explanations in English, German, Spanish and French. Corrected Spanish
-  forms of address and translated two overlooked deployment settings rows.</li>
-<li>Expanded translation tests to cover copied English table descriptions,
-  duplicate catalogue keys, repeated placeholders, and formatting and HTML
-  escaping across every language, including messages on conditional pages.</li>
+<li><strong>The guides read more plainly.</strong> Around 300 sentences in the public and
+  operator documentation - English, German, French and Spanish - lost
+  rhetorical habits that added no information: closing aphorisms ("a warning
+  nobody can ever clear is noise"), "X, not Y" punchlines, "on purpose",
+  "that is the whole thing" and "worth knowing" lead-ins. The facts, option
+  names, headings and anchors are unchanged.</li>
+<li><strong>A test keeps the guides plain.</strong> <code>tests/test_documentation_style.py</code>
+  fails on those constructs in any of the four languages and names the plain
+  rewrite in its message. Words that are padding only some of the time have a
+  per-language count that may fall and may not rise.</li>
 </ul>
 <h3 id="fixed_3">Fixed</h3>
 <ul>
-<li><code>--waiver-warning</code> and <code>waiver_days_left</code> no longer count a waiver that
-  only covers a flag OpenCloud hardcodes, such as
-  <code>publicLinkExpirationEnforced</code>. That flag never alerts, so the end of its
-  waiver changes nothing. Before this fix, such a waiver raised a WARNING.</li>
-<li>The plugin output now says "1 day left" instead of "1 days left" in the
-  end-of-life warning, the lifecycle line and the waiver warning. If one
-  waiver covers several checks, the waiver warning now says that they
-  "alert again".</li>
-<li>If two waivers end at the same moment, the waiver warning now names both.
-  Before this fix, it named only one waiver but listed the checks of both.</li>
+<li><strong>Dependabot no longer fails every month on <code>redis</code>.</strong> It kept trying to
+  raise the Python client to 8.x, which <code>arq</code> forbids (<code>redis&lt;6</code>), so the uv
+  update job failed each run. <code>.github/dependabot.yml</code> now ignores <code>redis</code>
+  6 and later, beside the existing <code>playwright</code> rule.</li>
 </ul>
-<h2 id="1301-2026-09-23">[1.30.1] - 2026-09-23</h2>
-<h3 id="added_1">Added</h3>
+<h2 id="1330-2026-11-10">[1.33.0] - 2026-11-10</h2>
+<h3 id="changed_5">Changed</h3>
 <ul>
-<li><code>--waiver-warning DAYS</code> (<code>COS_WAIVER_WARNING</code>, YAML <code>waiver_warning</code>)
-  sets a warning window for <code>--waive-until</code> waivers. If a waiver that hides
-  a failing check ends within <code>DAYS</code> days, an otherwise OK result becomes
-  WARNING. Before this, a waiver gave no lead time. The check was silent
-  until the deadline and alerted on the next run after it. The long output
-  also names the next waiver to end. The default <code>0</code> turns the warning off.</li>
-<li>The <code>waiver_days_left</code> performance value counts the days until that
-  waiver ends. With <code>--waiver-warning</code> it carries the window as its warning
-  range. Checkmk reports it under the same name, and Prometheus and OTLP as
-  <code>opencloud_security_waiver_days_remaining</code>. The webhook payload adds
-  <code>waiver_days_left</code>, <code>waiver_warning_days</code> and <code>waiver_warning</code>, and
-  <code>contrib/prometheus/alerts.yml</code> adds an <code>OpenCloudWaiverExpiring</code> rule.</li>
-<li>The <code>coverage_inconclusive</code> and <code>coverage_not_checked</code> performance values
-  put the coverage block on a graph. A graph now shows the day that checks
-  become unreadable. Checkmk uses the same names, and Prometheus and OTLP use
-  <code>opencloud_security_coverage_inconclusive_total</code> and
-  <code>opencloud_security_coverage_not_checked_total</code>. The grade does not change.</li>
+<li><strong>The bundled stacks run Valkey instead of Redis.</strong> Every compose file, the
+  stack <code>docker/setup-wizard.py</code> generates and the CI test service now use
+  <code>valkey/valkey:9.1-alpine</code> in place of <code>redis:8.10-alpine</code>, start
+  <code>valkey-server</code> and check their health with <code>valkey-cli</code> through
+  <code>VALKEYCLI_AUTH</code>. Valkey is the BSD-licensed continuation of Redis and
+  speaks the same protocol, so the service name <code>redis</code>, <code>COS_WEB_REDIS_URL</code>,
+  <code>COS_REDIS_PASSWORD</code> and the Python client are unchanged and an existing
+  <code>.env</code> keeps working. <strong>Upgrade note:</strong> a stack generated with persistence
+  (<code>volume</code> or <code>filesystem</code>) must empty its data directory or volume once
+  before the first start, because Valkey refuses a data file written by
+  Redis 8. The default stacks persist nothing. See
+  <a href="{{ admin_path }}/decisions/0081-the-bundled-key-value-store-is-valkey">ADR 0081</a> and
+  <a href="/documentation/redis"><code>docs/redis.md</code></a>.</li>
+<li><strong>The CI tools are current again.</strong> On its first run,
+  <code>scripts/check_tool_pins.py</code> found six pins behind their latest release.
+  All six are raised wherever they are written (workflows, <code>CLAUDE.md</code>,
+  <code>AGENTS.md</code>, <code>CONTRIBUTING.md</code>, the preflight skill):</li>
+<li>ruff 0.17.1 → 0.17.4</li>
+<li>zizmor 1.30.1 → 1.32.0</li>
+<li>Biome 2.5.13 → 2.6.6, including the schema in <code>biome.jsonc</code></li>
+<li>mermaid-cli 12.0.0 → 12.2.0</li>
+<li>nfpm 2.47.0 → 2.48.0, with the SHA-256 of its Linux tarball from the
+    release's <code>checksums.txt</code>, checked against the downloaded file</li>
+<li>uv 0.13.1 → 0.13.7, as <code>required-version</code> and in the <code>docker/</code> images
+    alike</li>
+<li>its second weekly run (#174) found ruff and Biome a patch behind again,
+    and both were raised once more</li>
+</ul>
+<p>The new ruff, zizmor and Biome find nothing in the repository. nfpm 2.48.0
+  replaces its RPM writer, so the <code>.rpm</code> built on the pull request is
+  installed on Fedora before a release relies on it. A local uv older than
+  0.13.7 now refuses to run here.
+- <strong>The signed-in stack runs authentik 2026.8.5.</strong> The setup wizard and
+  <code>docker/docker-compose.authentik.yml</code> pinned 2026.8.4; <code>AUTHENTIK_TAG</code>
+  still overrides it. A stack the wizard generated earlier keeps the tag it
+  wrote until that is changed; authentik runs its own migrations on the next
+  start, as a step from 2026.8.2 did without trouble. Redis 8.10 and
+  Postgres 18.6 are still current.</p>
+<h3 id="fixed_4">Fixed</h3>
+<ul>
+<li><strong>The WebKit browser tests start again on Ubuntu 26.04.</strong> The browser build
+  cache in <code>browser-tests.yml</code> was keyed on the OS family, not the Ubuntu
+  release, so after <code>ubuntu-latest</code> moved to 26.04 it restored the WebKit
+  built for 24.04, which could not load <code>libicudata.so.74</code>. The key now
+  carries the runner image, as the system package cache's already did.</li>
+</ul>
+<h3 id="documentation_1">Documentation</h3>
+<ul>
+<li><strong><code>/preflight</code> runs zizmor online, as CI does.</strong> Offline, zizmor skips the
+  audit that compares a pin comment with where its tag points now. A
+  <code># v4</code> that upstream had moved therefore passed locally and failed only in
+  CI. The preflight skill, <code>CLAUDE.md</code> and <code>AGENTS.md</code> now pass
+  <code>GH_TOKEN="$(gh auth token)"</code>. Without a signed-in <code>gh</code>, preflight reports
+  a warning that the online audits did not run.</li>
+<li><strong><code>CLAUDE.md</code> says Firefox does not start inside Claude Code's sandbox.</strong>
+  It fails with <code>Could not find profile folder</code>, which looked like a broken
+  browser build. Outside the sandbox the Firefox browser tests pass.</li>
+</ul>
+<h2 id="1322-2026-11-05">[1.32.2] - 2026-11-05</h2>
+<h3 id="changed_6">Changed</h3>
+<ul>
+<li><strong>A failed browser test leaves a Playwright trace.</strong> In CI a Firefox
+  run once timed out loading <code>/api</code>, a page the same run had just loaded
+  cleanly, and the log could not say which request hung. With
+  <code>PLAYWRIGHT_TRACE_DIR</code> set, the <code>page</code> fixture in
+  <code>tests/browser_support.py</code> records each test and keeps the trace only
+  when the test fails. <code>browser-tests.yml</code> sets it and uploads the traces as
+  <code>playwright-traces-&lt;browser&gt;</code> for seven days. Open one with
+  <code>uv run playwright show-trace</code>. Locally nothing is recorded unless the
+  variable is set; with it, the browser suite took 66 s instead of 64 s.</li>
+<li><strong>A version bump is the whole release pull request.</strong> Releasing 1.32.1
+  took three extra commits and two red CI runs. Three changes remove that
+  (ADR 0080):</li>
+<li>An advisory record for an entry under <code>## [Unreleased]</code> now says
+    <code>changelog_version: unreleased</code> (and <code>fixed: unreleased</code>) instead of
+    guessing a number. <code>scripts/release_notes.py</code> writes the version in when
+    it renames the heading, the release commit carries the records, and the
+    release dry run checks them. Before, the record had to name the version
+    in <code>pyproject.toml</code>, which is the release already out until the bump, so
+    every security entry broke the check on the bump.</li>
+<li><code>scripts/check_pull_request.py</code> refuses a version change that does not
+    bring the regenerated Releases page and search indexes with it, and names
+    the commands. A bot commit that regenerated them afterwards would run no
+    checks. The edit hook's prompt for a version change names them too.</li>
+<li>A pull request that changes only the version (the version lines in
+    <code>pyproject.toml</code> and <code>uv.lock</code>, and those regenerated files) counts as a
+    release and needs no changelog entry of its own.</li>
+<li><strong>The browser tests cache the Playwright browser build.</strong> One 1.32.1 run
+  hung downloading WebKit until the job timed out. The download is now
+  cached, keyed on the locked Playwright version, and the install step has
+  its own 10-minute limit. The system libraries are still installed through
+  apt on every run.</li>
+<li><strong>A test takes the release through every step on a copy of the
+  repository.</strong> <code>tests/test_release_flow.py</code> copies the tracked files, adds
+  an <code>[Unreleased]</code> security entry with its <code>unreleased</code> record, and bumps
+  the version. It runs the real generators and <code>check_pull_request.py</code>,
+  then does what <code>publish-pypi.yml</code> does: <code>release_notes.py</code>, both
+  generators again, the advisory check and the <code>--check</code> modes. It also
+  fails if the release rewrites a file that the workflow's release commit
+  does not stage. Each script already had its own tests; this one catches
+  the steps drifting apart.</li>
+<li><strong>Bandit is pinned, and <code>/preflight</code> scans what CI scans.</strong> The workflow
+  runs <code>bandit@1.9.4</code> with <code>bandit-sarif-formatter==1.1.1</code> instead of
+  whatever is newest. The preflight skill used <code>--recursive .</code> on the
+  working tree, which also took in <code>.nox/</code> and <code>mutants/</code> (about 3.3 million
+  lines and hundreds of findings in third-party code). It now passes the
+  tracked Python files, which is what CI's checkout holds.</li>
+<li><strong>CI runs a pinned uv.</strong> Every job logged "Could not determine uv version
+  … Falling back to latest", so a new uv release could change what
+  <code>uv sync --locked</code> does without a commit in this repository.
+  <code>pyproject.toml</code> now sets <code>required-version = "&gt;=0.13.1"</code> under
+  <code>[tool.uv]</code>, and every <code>setup-uv</code> step takes the lowest match, so CI
+  installs exactly 0.13.1, the uv the Docker images copy in. It is a floor
+  and not an exact pin, so a newer local uv still runs. Nothing raises it
+  automatically; a test fails if a <code>setup-uv</code> step floats or a Docker image
+  falls below it.</li>
+<li><strong>A weekly report names the CI tool pins that fell behind.</strong> Dependabot
+  updates actions, locked packages and Docker images. It does not update
+  the <code>uvx</code>/<code>npx</code> versions (ruff, zizmor, Bandit, Biome), the binaries
+  downloaded against a SHA-256 (shellcheck, hadolint, actionlint, nfpm),
+  mermaid-cli or uv's <code>required-version</code>. On its first run six of them were
+  behind. <code>scripts/check_tool_pins.py</code> finds them in the workflows and
+  compares each with its latest release, and <code>tool-pins.yml</code> keeps one issue
+  open while any is behind. It only reports: a new binary needs its SHA-256
+  checked by hand. A new <code>*_VERSION</code> variable without a known release source
+  fails the script, so a pin added later is watched from the start.</li>
+<li><strong>CI runs the test suite in slices.</strong> The coverage run took 19 minutes
+  and each nox interpreter 15, almost all of it pytest on a single runner.
+  <code>pytest --shard INDEX/COUNT</code> (<code>tests/sharding.py</code>) runs one slice. A test's
+  slice is a stable SHA-256 of its node id, because the slowest test takes 7
+  of 507 seconds and no weights file would stay current. The coverage run
+  is now four jobs (<code>python 1/4</code> to <code>python 4/4</code>). A <code>python</code> job combines
+  their data and applies <code>fail_under</code> to the whole suite, after checking
+  that the slices ran every test exactly once. nox runs three slices per
+  interpreter. A failing slice reproduces locally with the same <code>--shard</code>.
+  The generated-file checks moved into their own <code>generated files</code> job.</li>
+</ul>
+<h3 id="fixed_5">Fixed</h3>
+<ul>
+<li><strong>A browser test no longer fails because it moved on while a font was
+  loading.</strong> A web font is fetched when text first needs it, which can be
+  after the load event. When a test reloaded in that moment, Firefox aborted
+  the download and logged <code>downloadable font: download failed …
+  status=2152398850</code> (<code>NS_BINDING_ABORTED</code>) as a console error, and the
+  page watch failed the test. The first CI trace showed this for
+  <code>test_garbage_in_storage_is_ignored</code>. The watch now ignores exactly that
+  status. A font that fails for any other reason is still an error, and
+  <code>tests/test_browser_support.py</code> checks both cases.</li>
+<li><strong>The browser tests cache their system packages too.</strong> Today the
+  runners' Ubuntu mirror served packages at a few hundred kB/s, and
+  <code>playwright install-deps</code> timed out for WebKit (114 MB) and Firefox
+  (49 MB) on almost every run; only Chromium (21 MB) got through. The
+  downloaded <code>.deb</code> files are now cached per browser, Playwright version and
+  runner image, and saved right after the install, so a failing test does
+  not discard them. apt checks each cached package against the fresh index
+  and downloads only what changed. The install has 20 minutes, enough to
+  fill the cache once over a slow mirror, and the job limit rose from 20 to
+  35 minutes.</li>
+<li><strong>The CI tool downloads retry a passing server error.</strong> A <code>504</code> from
+  GitHub's release downloads failed the hadolint install on main. The same
+  single attempt fetched shellcheck, actionlint and nfpm, and nfpm is
+  installed inside the release in <code>publish-pypi.yml</code>. Every <code>curl</code> download
+  now retries up to five times (<code>--retry 5 --retry-delay 5</code>), and the digest
+  check after it still decides what is installed.
+  <code>tests/test_workflow_hardening.py</code> now refuses a download without
+  <code>--retry</code>, and a pin comment that names only a major tag.</li>
+<li><strong>The test suite no longer leaks HTTP error answers.</strong> In
+  <code>tests/test_service.py</code>, each <code>HTTPError</code> a test caught kept its response
+  open until the garbage collector closed it. That close came after the
+  socket was gone and sometimes ended a full run with two
+  <code>PytestUnraisableExceptionWarning</code>s (<code>ValueError: I/O operation on closed
+  file</code>), reported in whatever test happened to be running. A helper now
+  reads the status and body and closes the answer. The fake OpenCloud also
+  stops printing a traceback when the scanner deliberately hangs up at its
+  response cap, and the webhook test in <code>tests/test_output_formats.py</code>
+  closes its listening socket.</li>
+<li><strong>Every pinned action names its exact release.</strong> Several actions were
+  pinned to a commit hash but commented only with the major tag
+  (<code>actions/checkout # v7</code>, <code>actions/attest-build-provenance # v4</code>,
+  <code>actions/attest # v4</code>, <code>docker/login-action # v4</code>). zizmor, running
+  online in the workflow lint, compares that comment with where the tag
+  points now. When <code>docker/login-action</code> v4.8.0 moved <code>v4</code>, every pull
+  request failed on a file it never touched. The comments now name the tag
+  each hash is (<code>v7.0.1</code>, <code>v4.2.2</code>, <code>v4.2.2</code>, <code>v4.7.0</code>); the hashes are
+  unchanged.</li>
+<li><strong>A failed advisory or release-schedule refresh no longer leaks its
+  connection.</strong> When the OSV feed, the GitHub advisory API or the lifecycle
+  page answered with an HTTP error status, the fetch wrapped the
+  <code>HTTPError</code> in its own error and never closed the response it holds. Each
+  failed daily refresh in the web service kept a socket open until the
+  garbage collector reached it. <code>opencloud_local_scan/fetch.py</code> now opens
+  all three through one helper, <code>open_document</code>, which closes an error
+  answer before passing it on. Its status and reason stay readable.</li>
+<li><strong>A deliberate hook refusal no longer also says the hook "could not run".</strong>
+  The wrappers in <code>.claude/settings.json</code> printed that message on every exit
+  that was not 0, including the deliberate exit 2, so a decision read like a
+  broken hook. Only an unexpected exit code prints it now; both still refuse.</li>
+<li><strong>The release-notes preview in <code>AGENTS.md</code> and <code>CONTRIBUTING.md</code> reverts
+  with <code>git restore</code>.</strong> The branch guard read the documented
+  <code>git checkout CHANGELOG.md RELEASE.md</code> as a switch to a branch called
+  <code>CHANGELOG.md</code> and refused it.</li>
+</ul>
+<h3 id="documentation_2">Documentation</h3>
+<ul>
+<li><strong>The documented test suite runtime is accurate.</strong> <code>CLAUDE.md</code>,
+  <code>.github/copilot-instructions.md</code> and the preflight skill and agent said
+  about 75 seconds. The suite takes about 8 minutes locally and about
+  15 minutes per Python version in CI.</li>
+</ul>
+<h2 id="1321-2026-11-04">[1.32.1] - 2026-11-04</h2>
+<h3 id="security_1">Security</h3>
+<ul>
+<li><strong>The web container image no longer ships pyasn1 0.6.4.</strong> sigstore, which
+  the <code>signing</code> extra installs in <code>docker/Dockerfile.web</code>, pulled in pyasn1
+  0.6.4 (CVE-2026-119194 to -119197) through <code>uv.lock</code> since 1.31.1. sigstore
+  4.5.1 no longer depends on pyasn1, so the lock no longer contains it. The
+  PyPI package never pinned pyasn1, and the plugin image does not install the
+  <code>signing</code> extra.</li>
+</ul>
+<h3 id="changed_7">Changed</h3>
+<ul>
+<li><strong>Dependabot updates every <code>github/codeql-action</code> step in one pull
+  request.</strong> The <code>init</code>, <code>analyze</code> and <code>upload-sarif</code> steps must run the same
+  version; bumped one at a time, each pull request failed CodeQL until the
+  other two were merged too.</li>
 </ul>
 <h3 id="documentation_3">Documentation</h3>
 <ul>
-<li>Replaced vague and literal wording in the interface, scanner guides and
-  README. Aligned English, German, Spanish and French explanations and
-  corrected inconsistent forms of address.</li>
-<li>Completed the remaining French guide translations while preserving commands,
-  technical values and section links.</li>
-<li>Expanded wording checks to current repository documentation and Python
-  product strings, including phrases split across lines. Added regression
-  cases and a translation review checklist. Corrected inconsistent exemption
-  terminology and Spanish plural recognition in the glossary check. Recorded
-  reviewed plain-language alternatives so they no longer produce warnings.</li>
+<li><strong><code>GUIDELINE.md</code> collects the rules behind this repository's agent setup.</strong>
+  Fifty-one tool-agnostic best practices for repositories where AI coding
+  agents do much of the work: one authoritative rule file, hooks that enforce
+  the hard rules, skills for many-file changes, read-only checking agents,
+  generator <code>--check</code> modes, records for decisions, security fixes and
+  dependencies, and tests that keep the instruction files in agreement.</li>
 </ul>
-<h2 id="1300-2026-09-22">[1.30.0] - 2026-09-22</h2>
-<h3 id="documentation_4">Documentation</h3>
+<h2 id="1320-2026-10-19">[1.32.0] - 2026-10-19</h2>
+<h3 id="added">Added</h3>
 <ul>
-<li>
-<p>Listed <code>tests/test_monitoring_export.py</code> in the test index, so the
-  scheduler-export tests can be found by purpose.</p>
-</li>
-<li>
-<p>Clarified German operator messages about wildcard DNS and temporary
-  application updates, and replaced the literal TLS introduction with a
-  description of the measured values. Added three wording regression cases.</p>
-</li>
-<li>
-<p>Clarified configuration-drift explanations in the English, German, Spanish
-  and French baseline guides. Older baselines lack fingerprints, so an absent
-  drift report does not establish that the configuration is unchanged.
-  Added regression cases for vague and anthropomorphic wording in all four
-  languages. Fixed four French guide links to the documentation index found
-  by the translation tests.</p>
-</li>
-<li>Reworded literal German and Spanish translations in the baseline and scanner CLI
-  guides, including severity comparisons and missing measurements. Added
-  regression cases for the awkward phrases found during review.</li>
+<li><strong>Python 3.15 is supported and tested.</strong> nox and the version matrix in CI
+  run the suite on 3.11 to 3.15, and the packaged launchers try
+  <code>python3.15</code> first after <code>python3</code>.</li>
 </ul>
-<h3 id="added_2">Added</h3>
+<h3 id="changed_8">Changed</h3>
 <ul>
-<li>
-<p><strong>The setup wizard exports the scheduled check, not just the configuration.</strong>
-  <code>check-opencloud-scanner configure</code> now offers to write the monitoring
-  configuration next to the file it saved, and <code>--export-monitoring</code>
-  (<code>icinga</code>, <code>systemd</code>, <code>both</code>, <code>none</code>) answers that question up front for a
-  provisioning script. It produces an Icinga 2 <code>Service</code> object, and a systemd
-  <code>oneshot</code> service, <code>daily</code> timer and <code>COS_</code> environment file, each carrying
-  the thresholds, the release track and every other answer just given - so the
-  check that runs every day is the one that was configured rather than an
-  example adjusted from memory. Two rules shape the output: <strong>nothing is
-  installed</strong> (the files are written for review and the install commands are
-  printed, never run), and <strong>no credential is written into them</strong> - a webhook
-  URL or release token stays in the owner-only configuration file, which both
-  artefacts point at with <code>vars.opencloud_config</code> and <code>COS_CONFIG_FILE</code>, and
-  the settings withheld are named rather than silently dropped. The generated
-  unit carries the same hardening directives as the one in <code>contrib/systemd/</code>,
-  asserted by a test so it cannot quietly become a weaker copy.</p>
-</li>
-<li>
-<p><strong><code>check-opencloud-scanner diff</code> compares two results finding by finding.</strong>
-  A new <code>--format side-by-side</code> states both scans as two columns, one finding
-  per row, so a reader does not have to rebuild each side from a list of
-  changes; <code>--all-findings</code> adds the findings that did not move. Every
-  comparison now reports per-finding severity movement - a <code>~</code> line and a
-  <code>Failing by severity:</code> tally - which the baseline's comparison of two sets
-  of names cannot express: a check that stayed open and moved from <code>high</code> to
-  <code>critical</code> never enters or leaves that set, and caps the rating a grade
-  lower. <code>--category</code> narrows the comparison to one area, taking a value
-  either from the finding categories (<code>exposure</code>, <code>headers</code>, <code>transport</code>,
-  <code>advisory</code>, ...) or from the change categories (<code>instance</code>,
-  <code>referenceData</code>, <code>scanner</code>, <code>policy</code>, <code>unknown</code>); an unknown value is
-  refused rather than silently showing nothing. <code>--format json</code> carries the
-  same as <code>findings</code> and <code>severityTotals</code>. A side that was never measured is
-  reported as such and never as a pass, and a waived finding is still counted.</p>
-</li>
-<li>
-<p><strong>A finished scan downloads as a remediation bundle: only the work that is
-  left, with the configuration that closes it.</strong> The result page and
-  <code>GET /api/scans/{uuid}/export/{format}</code> gained <code>remediation-md</code> and
-  <code>remediation-html</code>. A bundle carries <strong>only</strong> the open, actionable findings</p>
-</li>
-<li>
-<p>waived entries and the flags OpenCloud hardcodes are left out - each with
-  what the scanner observed, what it means and what to change, followed by the
-  nginx, Caddy, Traefik, Docker Compose and <code>.env</code> fragments that satisfy
-  them, rendered from the hardening catalogue's own <code>env_fix</code> and
-  <code>header_fix</code> entries. Every flavour is written out rather than one, each
-  naming which findings it covers and which belong in the other kind of file,
-  and a finding whose right value is a decision about the deployment is listed
-  as having no mechanical fix rather than given a placeholder to edit. The
-  grade, the passed checks and the advisory list stay in the full report:
-  repeating them here would bury the one thing the file is for.</p>
-</li>
-<li>
-<p><strong>SARIF output now carries what a code-scanning dashboard needs to act on a
-  finding.</strong> <code>--format sarif</code> previously named a rule and a level and left the
-  rest to a reader's own research. Each rule now carries the hardening
-  catalogue's remediation sentence, the official documentation link
-  (<code>helpUri</code>), the catalogue entry that explains a per-path finding
-  (<code>catalogueId</code> - <code>exposed</code> for <code>exposed:/opencloud.yaml</code>), the setting
-  behind it, and the <code>security-severity</code>, <code>problem.severity</code> and <code>tags</code>
-  properties GitHub code scanning sorts and filters alerts on. Each result
-  carries the severity, category, remediation and reference beside the host,
-  and a <code>partialFingerprints</code> entry stable across runs, so a finding that has
-  been open for a month stays one alert with a history rather than a new one
-  every night. An advisory additionally names <code>fixedIn</code> and the release
-  window it covers (<code>affectedRanges</code>, e.g. <code>&gt;= 1.0.0, &lt; 4.0.8</code>), and the run
-  reports the rating, version and end-of-life state per scanned host. The web
-  application's own SARIF export gained the same properties and fingerprints,
-  keeping the two renderers in convention-sync as ADR 0026 requires.</p>
-</li>
-<li>
-<p><strong>A scan result's <code>vulnerabilities</code> entries name the release range they
-  apply to.</strong> <code>affectedRanges</code> (and <code>introduced</code>) join <code>fixedIn</code>, so a reader
-  can tell whether an older release was ever affected rather than only which
-  release ends the window.</p>
-</li>
+<li><strong>The container images run Python 3.15.</strong> Both images are built from
+  <code>python:3.15-slim</code> and install with uv 0.13.1 instead of 0.11.31.</li>
 </ul>
-<h3 id="fixed_4">Fixed</h3>
+<h3 id="removed">Removed</h3>
 <ul>
-<li>
-<p><strong>The French scanner CLI guide no longer ships the newly added comparison
-  sections in English.</strong> Its <code>diff</code> explanation, severity view, side-by-side
-  output and category filtering are now translated, and regression tests catch
-  those copied-English phrases in future guide updates.</p>
-</li>
-<li>
-<p><strong>The German operator area no longer leaves avoidable English labels in
-  place.</strong> Advisory status is shown as Sicherheitsmeldungen, update controls
-  as Aktualisierungen, and the audit section consistently names its log.</p>
-</li>
-</ul>
-<h2 id="1293-2026-09-22">[1.29.3] - 2026-09-22</h2>
-<h3 id="fixed_5">Fixed</h3>
-<ul>
-<li><strong>Sloppy generated wording was removed from the English, German and French&lt;
-  documentation.</strong> Replaced vague promotional phrases and awkward literal
-  translations in the Kubernetes, scanner and reference-data guides, rebuilt
-  their frontend pages, and expanded the translation-quality tests with
-  regression cases for these patterns.</li>
-</ul>
-<h2 id="1292-2026-09-22">[1.29.2] - 2026-09-22</h2>
-<h3 id="fixed_6">Fixed</h3>
-<ul>
-<li>
-<p><strong><code>/llms.txt</code> and <code>/llms-full.txt</code> described an older version of the
-  service.</strong> They are the map an agent reads before deciding what this
-  service can do, and four of their facts had fallen behind the code:
-  <code>/mcp</code> was described as six tools and six prompts where it registers seven
-  of each, <code>compare_scans</code> was missing from the tool list in the long form,
-  the export formats omitted <code>html</code>, and the endpoint summary never mentioned
-  <code>GET /api/scans/{uuid}/badge.svg</code>. An agent that trusts the map would have
-  concluded the badge and the HTML export do not exist. All four now match
-  what <code>webapp/mcp_server.py</code>, <code>wf.EXPORT_FORMATS</code> and <code>webapp/openapi.py</code>
-  actually serve.</p>
-</li>
-<li>
-<p><strong>A page's <code>&lt;lastmod&gt;</code> in <code>sitemap.xml</code> now moves only when the page really
-  changed.</strong> The date came from the modification time of the template that
-  renders the page, and a checkout, a container build and an unpacked release
-  tarball all write every template at once - so every public page claimed to
-  have changed on release day, and a crawler told that everything changed
-  learns nothing from the file. Each public page's date is now recorded next
-  to a digest of its template in <code>webapp/data/page-revisions.json</code>, and
-  <code>scripts/update_page_revisions.py</code> moves a date only when that digest does.
-  A page the record has never seen, or one edited since it was written, still
-  falls back to the modification time rather than publishing a date that is
-  no longer true. CI checks the record with <code>--check</code>, as it does for the
-  generated documentation.</p>
-</li>
-<li>
-<p><strong>The German, Spanish and French pages no longer drop names the English
-  text uses to say what this is.</strong> The translated "About" paragraph called the
-  plugin a generic monitoring plugin, so a reader of those pages never learned
-  it plugs into Nagios and Icinga, and it also lost the English sentence's
-  point that running it yourself has no rate limit or queue. The German and
-  French descriptions of the method page said "what the scanner checks"
-  without naming an OpenCloud instance, and the Spanish search summary for the
-  API page dropped OpenAPI, Arazzo and MCP - the three things somebody
-  searching for that page is searching for. All four strings now carry the
-  names again; the search index is rebuilt with them.</p>
-</li>
-</ul>
-<h2 id="1291-2026-09-21">[1.29.1] - 2026-09-21</h2>
-<h3 id="changed_2">Changed</h3>
-<ul>
-<li>
-<p><strong>The <code>--policy</code> deployment gate is now covered by tests mutation testing
-  can run.</strong> Its behaviour was only ever exercised through the real CLI, which
-  runs the plugin as a subprocess, so mutation testing could delete the scan
-  document, the rating or the vulnerability list that <code>_apply_policy</code> is
-  handed - and drop the policy verdict from the webhook payload - without a
-  single test noticing. A violation that should fail a pipeline could have
-  stopped failing it silently. <code>tests/test_policy_gate.py</code> now drives the same
-  gate in process and is listed in the mutmut selection; the five surviving
-  mutants it was written for are killed.</p>
-</li>
-<li>
-<p><strong>A result list that no longer lines up with the checks that produced it is
-  now an error rather than a shorter report.</strong> Every place the scanner and the
-  plugin pair a list of checks with the results <code>_run_all</code> returned for them -
-  the exposed paths, the protected endpoints, the debug endpoints and ports,
-  the demo accounts, and the per-host rows of the <code>checkmk</code> and <code>summary</code>
-  output formats - zipped the two without asserting they were the same length.
-  The lengths match by construction today, so nothing changes for any scan that
-  runs; what changes is the failure mode if a later edit breaks that pairing.
-  Silently dropping the tail would have meant a report that omits checks
-  without saying so, which reads as an instance that passed them. The one
-  pairing deliberately left lenient is the lifecycle page parser, where the two
-  lists come from somebody else's HTML and a tab without a panel must be
-  dropped rather than raise.</p>
-</li>
-</ul>
-<h3 id="fixed_7">Fixed</h3>
-<ul>
-<li>The browser test for the severity filter no longer drops its own press in
-  WebKit on CI. Pressing a counter hides most of the list and reveals the
-  status line above it, so the page it leaves behind is a different height
-  from the one that was pressed; the test read the new count back with a
-  single sample and pressed <em>clear</em> straight away, on a control that was
-  still settling. WebKit dropped that press rather than delivering it, the
-  filter stayed on, and the run failed counting a list nobody had asked for.
-  Each press is now waited out for the count it asked for before the next one
-  is aimed, which still fails - loudly - if a press is ever genuinely lost.</li>
-</ul>
-<h2 id="1290-2026-09-21">[1.29.0] - 2026-09-21</h2>
-<h3 id="added_3">Added</h3>
-<ul>
-<li><strong>A scan fingerprints the configuration it measured, so drift is visible
-  without the grade moving.</strong> A rewritten content security policy, a replaced
-  reverse proxy, public links that stopped requiring a password, a certificate
-  at a different issuer - none of that has to change a grade, and an operator
-  watching only the grade saw none of it. The result document now carries a
-  <code>configuration</code> block: grouped digests for transport, headers, sharing,
-  authentication and proxy, plus one over all five. <strong>Digests only, never the
-  configuration</strong> - a policy, an issuer and a server banner go in and a hash
-  comes out, so the block is safe on a public page, in a webhook and in an
-  uploaded report. The plugin prints <code>Configuration fingerprint: 9e3c4428</code>,
-  <code>--baseline</code> reports <code>No new findings, but the configuration changed
-  (headers)</code>, <code>check-opencloud-scanner diff</code> adds a <code>configurationChanged</code>
-  change, and the web application shows the groups under <em>Has this deployment
-  changed?</em>. Routine churn is deliberately excluded: a renewed certificate and
-  a proxy's new build number are not drift, and a group the two scans looked
-  at differently is reported as not comparable rather than as a change.
-  Nothing in it touches a rating, an exit code or an alert line. See
-  <a href="{{ admin_path }}/decisions/0073-a-result-fingerprints-the-configuration-it-measured">ADR 0073</a>.</li>
-<li><strong><code>--policy</code> fails a deployment on explicit requirements, not on a grade.</strong>
-  <code>-w</code>/<code>-c</code> and <code>--profile</code> judge an instance by its rating, which is the
-  wrong shape for a CI gate: a team that requires HTTPS enforcement and no
-  demo accounts cannot express that as a number. A policy file states it
-  directly - <code>minimum_rating</code>, <code>required_hardenings</code> and <code>forbidden</code> (a
-  missing measure, a failed check or a vulnerability id) - and anything it
-  asks for that an instance does not meet ends the run CRITICAL. A policy
-  only ever makes a verdict worse, a waiver does not excuse a requirement,
-  and an unknown key or measure is a usage error rather than a rule that
-  quietly requires nothing. <code>--format json</code> and the webhook payload carry the
-  verdict under <code>policy</code>. See <a href="/documentation/reference#ci-policy-mode">CI policy mode</a> and
-  <a href="https://github.com/sowoi/check-opencloud-security/blob/main/config/policy.example.yml"><code>config/policy.example.yml</code></a>.</li>
-<li><strong><code>--format summary</code> reads a whole fleet in one table.</strong> Checking a dozen
-  instances printed a dozen result blocks written for a monitoring system,
-  which is a lot to read when the question is just "which of these needs me
-  today". The new format prints one aligned row per host instead - host,
-  grade, version, end-of-life state, how many advisories apply, and how much
-  moved since <code>--baseline</code> - followed by the same tally the Nagios output
-  starts with. Rows keep the order the hosts were given and the exit code is
-  unchanged, so it works from a cron job that mails its output. The <code>NEW</code>
-  column distinguishes "no baseline given" (<code>-</code>) from "no new findings" (<code>0</code>),
-  and a host whose scan failed shows its Nagios status where the grade would
-  be. See <a href="/documentation/reference#reading-a-fleet-in-one-table">Reading a fleet in one table</a>.</li>
-<li><strong>The output says how much it could actually measure.</strong> A check that
-  passed and one that never ran left the same trace in the plugin's output -
-  nothing - so the plugin now prints a <code>Coverage:</code> line such as <code>84 checks
-  evaluated, 6 skipped, 2 indeterminate, 1 network-limited</code>, and the webhook
-  payload and <code>--format json</code> carry the same counts under <code>coverage</code>. The web
-  application's <em>What this scan did not measure</em> section shows the same four
-  numbers. <code>network_limited</code> is split out of the skipped and indeterminate
-  counts because a timeout or a missing route - DNSSEC, an external identity
-  provider, an optional endpoint - is the gap another vantage point might
-  close. Nothing in it changes a grade, an exit code or an alert line.</li>
+<li><strong>Python 3.10 is no longer supported.</strong> It reached end of life on
+  1 October 2026 and receives no security fixes, so <code>requires-python</code> is now
+  <code>&gt;=3.11</code>; a <code>pip install</code> on 3.10 keeps the last release that supported it,
+  1.31.3. The <code>.deb</code> depends on <code>python3 (&gt;= 3.11)</code>, which Debian 12 and
+  Ubuntu 24.04 meet; on Ubuntu 22.04, whose <code>python3</code> is 3.10, apt refuses it
+  and the plugin installs with pipx on a newer Python instead. The RPM stays
+  unversioned, and its launchers find RHEL 9's <code>python3.11</code> or <code>python3.12</code>.
+  See <a href="/documentation/installation#the-interpreter-it-uses">The interpreter it uses</a>.</li>
 </ul>
 </article>
 {% endblock %}

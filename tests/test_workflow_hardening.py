@@ -14,6 +14,7 @@ workflow added later is covered the moment it exists.
 from __future__ import annotations
 
 import re
+import tomllib
 from pathlib import Path
 
 import pytest
@@ -83,6 +84,52 @@ def test_a_workflow_pins_every_action_to_a_digest(workflow: Path):
             f"{workflow.name}:{number} is not pinned to a digest with a "
             f"version comment: {reference}"
         )
+
+
+EXACT_VERSION_COMMENT = re.compile(r"@[0-9a-f]{40}\s+#\s*v?\d+\.\d+\.\d+\s*$")
+
+
+@pytest.mark.parametrize("workflow", WORKFLOWS, ids=lambda p: p.name)
+def test_a_pin_comment_names_the_exact_release(workflow: Path):
+    """
+    `# v4` is a moving target; the digest is not.
+
+    zizmor, run online in the workflow lint, compares the comment with where
+    the tag points today. A bare major tag passes until upstream releases the
+    next minor - then every pull request fails on a file it never touched, as
+    happened when docker/login-action v4.8.0 moved `v4`.
+    """
+    for number, reference in _uses_lines(workflow):
+        if reference.startswith("./"):
+            continue
+        assert EXACT_VERSION_COMMENT.search(reference), (
+            f"{workflow.name}:{number} names no exact x.y.z release in its pin comment: {reference}"
+        )
+
+
+def test_a_bare_major_comment_is_refused():
+    """The negative case for the rule above."""
+    digest = "3d3c42e5aac5ba805825da76410c181273ba90b1"
+    assert EXACT_VERSION_COMMENT.search(f"actions/checkout@{digest} # v7.0.1")
+    assert not EXACT_VERSION_COMMENT.search(f"actions/checkout@{digest} # v7")
+
+
+CURL = re.compile(r"\bcurl\b[^\n]*")
+
+
+@pytest.mark.parametrize("workflow", WORKFLOWS, ids=lambda p: p.name)
+def test_a_download_retries_a_passing_server_error(workflow: Path):
+    """
+    A 504 from GitHub's release CDN is weather, not a verdict.
+
+    One failed the hadolint install on main and would, in publish-pypi.yml,
+    fail a release halfway. `--retry` covers timeouts and 408/429/5xx answers;
+    the digest check after each download still decides what gets installed.
+    """
+    for line in CURL.findall(workflow.read_text(encoding="utf-8")):
+        if line.lstrip().startswith("#"):
+            continue
+        assert "--retry " in line, f"{workflow.name}: a download without --retry: {line.strip()}"
 
 
 def _document(workflow: Path) -> dict:
@@ -168,3 +215,60 @@ def test_both_workflows_install_the_same_shellcheck():
         return dict(re.findall(r"(SHELLCHECK_(?:VERSION|SHA256)):\s*\"([^\"]+)\"", text))
 
     assert pins("workflow-lint.yml") == pins("static-analysis.yml") != {}
+
+
+def _setup_uv_steps(workflow: Path) -> list[dict]:
+    """Every astral-sh/setup-uv step in one workflow."""
+    return [
+        step
+        for job in _document(workflow)["jobs"].values()
+        for step in job.get("steps") or []
+        if str(step.get("uses", "")).startswith("astral-sh/setup-uv@")
+    ]
+
+
+def _uv_floor() -> str:
+    with (ROOT / "pyproject.toml").open("rb") as handle:
+        required = tomllib.load(handle)["tool"]["uv"]["required-version"]
+    match = re.fullmatch(r">=(\d+\.\d+\.\d+)", required)
+    assert match, f"required-version must be a plain floor, not {required!r}"
+    return match.group(1)
+
+
+def test_there_are_setup_uv_steps_to_check():
+    """The guard on the test below: no step found would pass it."""
+    assert sum(len(_setup_uv_steps(w)) for w in WORKFLOWS) > 0
+
+
+@pytest.mark.parametrize("workflow", WORKFLOWS, ids=lambda p: p.name)
+def test_every_setup_uv_installs_the_pinned_floor(workflow: Path):
+    """
+    `required-version` is a floor so a newer local uv still runs; CI must take
+    the lowest match, or setup-uv installs whatever uv was released last night.
+    """
+    for step in _setup_uv_steps(workflow):
+        options = step.get("with") or {}
+        assert options.get("resolution-strategy") == "lowest", f"{workflow.name}: {step.get('name')}"
+        assert "version" not in options, f"{workflow.name}: the version belongs in pyproject.toml"
+
+
+def test_a_setup_uv_step_without_the_strategy_is_refused(tmp_path: Path):
+    """The negative case: the default `highest` strategy floats."""
+    workflow = tmp_path / "floating.yml"
+    workflow.write_text(
+        "jobs:\n  a:\n    steps:\n      - uses: astral-sh/setup-uv@" + "0" * 40 + "\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(AssertionError):
+        test_every_setup_uv_installs_the_pinned_floor(workflow)
+
+
+def test_the_docker_images_run_at_least_the_ci_uv():
+    """The images copy uv from a Dependabot-bumped tag; it must not fall below the floor CI runs."""
+    floor = tuple(int(part) for part in _uv_floor().split("."))
+    tags = []
+    for dockerfile in (ROOT / "docker").glob("Dockerfile*"):
+        tags += re.findall(r"ghcr\.io/astral-sh/uv:(\d+\.\d+\.\d+)", dockerfile.read_text(encoding="utf-8"))
+    assert tags, "no uv image tag found in docker/"
+    for tag in tags:
+        assert tuple(int(part) for part in tag.split(".")) >= floor, tag

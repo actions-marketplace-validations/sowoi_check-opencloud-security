@@ -31,11 +31,11 @@ import json
 import logging
 import re
 import urllib.request
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from itertools import pairwise
 from typing import Any
 
-from .fetch import DocumentTooLarge, decode_capped
+from .fetch import DocumentTooLarge, decode_capped, open_document
 from .versions import normalise_version, parse_version
 from .vulndb import Advisory, parse_document
 from .vulndb import _is_opencloud_package as is_opencloud_package
@@ -112,7 +112,7 @@ def fetch_records(
         },
     )
     try:
-        with urllib.request.urlopen(request, timeout=timeout) as response:  # nosec B310 - scheme validated above
+        with open_document(request, timeout) as response:
             document = json.loads(decode_capped(response))
     except OSError as exc:  # URLError and friends are all OSError
         raise AdvisoryFetchError(f"Could not read {url}: {exc}") from exc
@@ -224,7 +224,7 @@ def merge_document(
 
     LOGGER.debug("Advisory merge: %d fetched, %d new", len(entries), added)
     document["advisories"] = current
-    document["updated"] = datetime.now(tz=timezone.utc).date().isoformat()
+    document["updated"] = datetime.now(tz=UTC).date().isoformat()
     document["comment"] = DOCUMENT_COMMENT
     return document
 
@@ -247,12 +247,45 @@ def _ranges(entry: dict[str, Any]) -> list[tuple[str | None, str | None]]:
 def _merged_ranges(
     previous: dict[str, Any], fetched: dict[str, Any]
 ) -> list[tuple[str | None, str | None]]:
-    """Preserve every known affected range when a feed revises an advisory."""
+    """
+    Preserve every known affected range when a feed revises an advisory.
+
+    One revision is not a withdrawal: a known range the fetched ranges
+    *refine*. They start where it starts and all end inside it, so the feed
+    has only named fixes within it - the backports of GHSA-p6cc-4vh9-2hjq, or
+    the fixes GHSA-wj8x-m9gv-8fw9 listed only as patched versions, which an
+    older parser had read as "5.0.0, never fixed". Keeping that range beside
+    its refinement would go on reporting the fixed releases as vulnerable
+    for the life of a deployment. A fetched range that starts later than a
+    known one is still a withdrawal nobody reviewed, and both are kept (ADR
+    0017, ADR 0082).
+    """
+    fresh = _ranges(fetched)
     merged: list[tuple[str | None, str | None]] = []
-    for version_range in [*_ranges(previous), *_ranges(fetched)]:
+    for version_range in [
+        *(item for item in _ranges(previous) if not _refined_by(item, fresh)),
+        *fresh,
+    ]:
         if version_range not in merged:
             merged.append(version_range)
     return merged
+
+
+def _refined_by(
+    known: tuple[str | None, str | None], fresh: list[tuple[str | None, str | None]]
+) -> bool:
+    """Whether ``fresh`` starts where ``known`` does and stays inside it."""
+    start, end = known
+    if not start or known in fresh:
+        return False
+    if not any(low == start for low, _ in fresh):
+        return False
+    for low, high in fresh:
+        if not low or parse_version(low) < parse_version(start):
+            return False
+        if end is not None and (high is None or parse_version(high) > parse_version(end)):
+            return False
+    return True
 
 
 def fetch_repository_records(
@@ -270,7 +303,7 @@ def fetch_repository_records(
         },
     )
     try:
-        with urllib.request.urlopen(request, timeout=timeout) as response:  # nosec B310 - scheme validated above
+        with open_document(request, timeout) as response:
             document = json.loads(decode_capped(response))
     except OSError as exc:
         raise AdvisoryFetchError(f"Could not read {url}: {exc}") from exc
@@ -315,20 +348,60 @@ def repository_ranges(
     :data:`FIRST_RELEASE` up to 4.0.8, and from the line after 4.0 up to 7.2.0. Reading it as one range
     (the last bound wins) would report the fixed 4.0.8 as vulnerable. Prose
     yields nothing, and an entry that yields nothing is dropped by the caller.
+
+    OpenCloud also writes the same thing as ``< 9.1.0`` with the backports
+    only in the patched list (``9.1.0, 7.2.5, 4.0.9``). A patched version
+    below the upper bound is a fix on an older line and splits the range
+    the same way; ignoring it would report the patched 7.2.5 as vulnerable.
     """
     text = (expression or "").strip()
-    if not text and patched:
+    patched_bounds = [
+        f"< {item.strip()}"
+        for item in (patched or "").split(",")
+        if item.strip() and _BOUND_LIST.fullmatch(f"< {item.strip()}")
+    ]
+    if not text and patched_bounds:
         # No range at all but a patched list: every release before it.
-        text = ", ".join(f"< {item.strip()}" for item in patched.split(",") if item.strip())
+        text = ", ".join(patched_bounds)
     if not _BOUND_LIST.fullmatch(text):
         return []
     bounds = _BOUND_PART.findall(text)
+    if bounds and all(operator in {"<", "<="} for operator, _ in bounds):
+        highest = max((_upper_bound(o, v) for o, v in bounds), key=parse_version)
+        bounds.extend(
+            backport
+            for backport in (_BOUND_PART.findall(item)[0] for item in patched_bounds)
+            if parse_version(backport[1]) < parse_version(highest) and backport not in bounds
+        )
     if len(bounds) > 1 and all(operator in {"<", "<="} for operator, _ in bounds):
         fixes = sorted({_upper_bound(operator, version) for operator, version in bounds},
                        key=parse_version)
         ranges: list[tuple[str | None, str | None]] = [(FIRST_RELEASE, fixes[0])]
         ranges.extend((_line_after(previous), fixed) for previous, fixed in pairwise(fixes))
         return ranges
+    if (
+        len(bounds) == 1
+        and bounds[0][0] in {">=", ">"}
+        and patched_bounds
+    ):
+        # '>= 5.0.0' with '9.3.0, 9.1.2, 7.2.7' only in the patched list
+        # (GHSA-wj8x-m9gv-8fw9): one fix per release line from the lower
+        # bound on. Read alone, the range has no end and the fixed 9.3.0
+        # would be reported as vulnerable.
+        operator, version = bounds[0]
+        start = version if operator == ">=" else f"{version}.1"
+        later = sorted(
+            {
+                _BOUND_PART.findall(item)[0][1]
+                for item in patched_bounds
+            },
+            key=parse_version,
+        )
+        later = [fix for fix in later if parse_version(fix) > parse_version(start)]
+        if later:
+            split: list[tuple[str | None, str | None]] = [(start, later[0])]
+            split.extend((_line_after(previous), fixed) for previous, fixed in pairwise(later))
+            return split
     introduced: str | None = None
     fixed: str | None = None
     for operator, version in bounds:

@@ -110,7 +110,7 @@ DOCKERHUB_IMAGE = "okxo/opencloud-scanner:latest"
 # `docker-compose.authentik.yml` pins. Keep the two together: a wizard that
 # generates a different version from the file next to it is a support case.
 AUTHENTIK_IMAGE = "ghcr.io/goauthentik/server"
-AUTHENTIK_TAG = "2026.8.2"
+AUTHENTIK_TAG = "2026.11.1"
 BLUEPRINT_DIRECTORY = Path("authentik") / "blueprints"
 BLUEPRINT_RELATIVE = BLUEPRINT_DIRECTORY / "opencloud-scanner.yaml"
 
@@ -194,7 +194,7 @@ REDIS_IMAGE_UID = 999
 # The Redis image the stack runs. Named once because it is also what fixes the
 # ownership of a bind mount on a rootless Docker: it is pulled anyway, so the
 # command costs no download of an image nobody asked for.
-REDIS_IMAGE = "redis:8.10-alpine"
+REDIS_IMAGE = "valkey/valkey:9.2-alpine"
 
 # How the Docker daemon runs. It matters for exactly one thing here, and it is
 # the thing that decides whether a bind mount is writable: on a rootless
@@ -3140,7 +3140,7 @@ def check_errors(setup: Setup, base_dir: Path | None = None) -> list[str]:
 
 
 def _authentik_release(tag: str) -> tuple[int, int, int] | None:
-    """``2026.8.2`` as a comparable tuple, or ``None`` for anything else."""
+    """``2026.11.1`` as a comparable tuple, or ``None`` for anything else."""
     match = re.fullmatch(r"(\d+)\.(\d+)\.(\d+)", tag.strip())
     return (int(match[1]), int(match[2]), int(match[3])) if match else None
 
@@ -3556,10 +3556,14 @@ def _env_reference(key: str) -> str:
     return "${" + SECRET_VARIABLES[key] + ":-}"
 
 
+def _authentik_base_url(setup: Setup) -> str:
+    """Where browsers reach Authentik, without a trailing slash."""
+    return (setup.authentik_url or f"http://localhost:{setup.authentik_http_port}").rstrip("/")
+
+
 def _authentik_issuer(setup: Setup) -> str:
     """The ``iss`` claim Authentik will mint, as a string to compare against."""
-    base = (setup.authentik_url or f"http://localhost:{setup.authentik_http_port}").rstrip("/")
-    return f"{base}/application/o/{setup.authentik_slug}/"
+    return f"{_authentik_base_url(setup)}/application/o/{setup.authentik_slug}/"
 
 
 def _authentik_jwks_url(setup: Setup) -> str:
@@ -3711,6 +3715,12 @@ def _authentik_environment(setup: Setup) -> list[EnvEntry]:
         _entry("AUTHENTIK_LISTEN__HTTPS", '"0.0.0.0:9443"'),
         _entry("AUTHENTIK_LISTEN__METRICS", '"0.0.0.0:9300"'),
         _entry(
+            "AUTHENTIK_WEB__BASE_URL",
+            f'"{_authentik_base_url(setup)}"',
+            "Where browsers reach Authentik. From 2026.11 on it does not start",
+            "without one, and an install that sets none fails.",
+        ),
+        _entry(
             "AUTHENTIK_SCANNER_SLUG",
             f'"{setup.authentik_slug}"',
             "Read by the blueprint, so the provider is created with the same",
@@ -3840,7 +3850,7 @@ def _authentik_services(setup: Setup) -> str:
   # needs no Redis of its own. The scanner's Redis above is a cache with no
   # persistence and an eviction policy, and is not a substitute for a database.
   authentik_postgresql:
-    image: docker.io/library/postgres:18.6-alpine
+    image: docker.io/library/postgres:19.0-alpine
     container_name: {setup.project_name}-authentik-db
     restart: unless-stopped
     environment:
@@ -3942,7 +3952,7 @@ def _redis_storage_command(setup: Setup) -> str:
         f"      --dir {REDIS_DATA_DIRECTORY}\n"
         "      --appendonly yes\n"
         "      --appendfsync everysec\n"
-        # Unquoted on purpose: redis-server reads its arguments as a config
+        # Unquoted on purpose: valkey-server reads its arguments as a config
         # line, so `--save "900 1"` arrives as one quoted value and is
         # rejected, while `--save 900 1` is the two the option takes.
         "      --save 900 1\n"
@@ -3967,6 +3977,8 @@ def _redis_storage_comment(setup: Setup) -> str:
         "    # survive a restart. That also means a copy of every result still inside\n"
         "    # its TTL exists as a file - back it up, or do not, but know which. Turn\n"
         "    # COS_WEB_ENCRYPT_RESULTS on and what lands there is ciphertext.\n"
+        "    # Valkey refuses a data file written by Redis 8, so a stack that ran\n"
+        "    # redis:8.x empties that storage once before its first Valkey start.\n"
     )
 
 
@@ -5622,7 +5634,8 @@ def _watchtower_service(setup: Setup) -> str:
   # new one and restarts the container. Only containers carrying the enable
   # label are touched - without WATCHTOWER_LABEL_ENABLE it would update every
   # container on the host - and a locally built image is skipped rather than
-  # replaced, because Watchtower cannot build anything.
+  # replaced, because Watchtower cannot build anything. It carries the label
+  # itself, or it would keep every image current except its own.
   #
   # The Docker socket is the whole of its authority, and handing a container
   # the daemon socket is handing it the host. It is mounted read-write because
@@ -5633,7 +5646,7 @@ def _watchtower_service(setup: Setup) -> str:
     image: {WATCHTOWER_IMAGE}
     container_name: {setup.project_name}-watchtower
     restart: unless-stopped
-    volumes:
+{_update_label(setup)}    volumes:
       - {setup.watchtower_socket}:/var/run/docker.sock
     environment:
       # Six-field cron: 4am every day. A failed check tries again tomorrow.
@@ -5771,6 +5784,8 @@ services:
       - ALL
 {_update_label(setup)}
   redis:
+    # Valkey, the BSD-licensed continuation of Redis: same protocol, same
+    # client, so the service keeps its name and COS_WEB_REDIS_URL its scheme.
     image: {REDIS_IMAGE}
     container_name: {setup.project_name}-redis
     restart: unless-stopped
@@ -5781,20 +5796,20 @@ services:
     # control. The password comes from .env; the network below is the second
     # half of the same argument.
     command: >
-      redis-server
+      valkey-server
 {_redis_storage_command(setup)}      --maxmemory {setup.redis_maxmemory}
       --maxmemory-policy allkeys-lru
       --requirepass "{_env_reference("redis_password")}"
     environment:
-      # redis-cli reads this, so the health check authenticates without the
+      # valkey-cli reads this, so the health check authenticates without the
       # password appearing in its own command line.
-      REDISCLI_AUTH: "{_env_reference("redis_password")}"
+      VALKEYCLI_AUTH: "{_env_reference("redis_password")}"
     # No `ports`: nothing outside this stack has any business connecting, and
     # `internal` means the network has no route off the host either.
     networks:
       - scanner_internal
 {_redis_mount(setup)}    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test: ["CMD", "valkey-cli", "ping"]
       interval: 10s
       timeout: 3s
       retries: 5
@@ -6575,8 +6590,10 @@ def backup_existing(
     credential file is created owner-readable only, exactly as the original.
     """
     # UTC, and said so in the name: a backup read on another host, or after a
-    # clock change, should not be an hour out of order.
-    stamp = stamp or datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    # clock change, should not be an hour out of order. timezone.utc, not
+    # datetime.UTC: the wizard runs on the Docker host's own python3, which
+    # can be older than the plugin's floor (Ubuntu 22.04 answers 3.10).
+    stamp = stamp or datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")  # noqa: UP017
     directory = compose_path.parent
     candidates = [(path, False) for path, _ in _plain_files(setup, compose_path)]
     candidates.append((env_path, True))

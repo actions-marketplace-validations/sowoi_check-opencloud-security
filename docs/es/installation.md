@@ -209,7 +209,7 @@ configurar más rutas; consulte [Icinga2 / Nagios](#icinga2--nagios) más abajo.
 
 ### Configurarlo {#configuring-it}
 
-**El paquete no configura nada, a propósito.** La configuración de ejemplo
+**El paquete no configura nada.** La configuración de ejemplo
 indica un host que no es el suyo, y `/etc/check-opencloud-security/config.yml`
 es una ruta que el complemento lee de verdad, así que instalar allí el ejemplo
 daría a cada ejecución en el host un destino predeterminado que nadie ha
@@ -256,12 +256,17 @@ allí es suyo.
 ### El intérprete que utiliza {#the-interpreter-it-uses}
 
 Los comandos instalados son pequeños lanzadores de shell que buscan por sí
-mismos un Python 3.10 o posterior: primero `$COS_PYTHON`, luego `python3` y
-después de `python3.14` a `python3.10`, comprobando la versión de cada uno en
-lugar de fiarse del nombre. Por eso el RPM no exige `python3 >= 3.10`: RHEL 9
+mismos un Python 3.11 o posterior: primero `$COS_PYTHON`, luego `python3` y
+después de `python3.15` a `python3.11`, comprobando la versión de cada uno en
+lugar de fiarse del nombre. Por eso el RPM no exige `python3 >= 3.11`: RHEL 9
 responde 3.9 a `python3` e incluye 3.11 y 3.12 como paquetes aparte, y una
 dependencia con versión impediría instalarlo en un host en el que funciona
 perfectamente.
+
+El `.deb`, en cambio, sí exige `python3 >= 3.11`, que Debian 12 y Ubuntu 24.04
+cumplen. En Ubuntu 22.04, `python3` es la versión 3.10, sin soporte desde
+octubre de 2026, así que apt rechaza el paquete; instale allí el complemento
+con pipx sobre un Python más reciente.
 
 Si no encuentra ninguno adecuado, la comprobación termina con **3 (UNKNOWN)**
 en lugar de notificar un veredicto que nunca ha medido. Apunte `COS_PYTHON` a
@@ -304,9 +309,9 @@ check-opencloud-security --host opencloud.example.com
 
 La fórmula está en un tap y no en Homebrew core, que tiene requisitos de
 notoriedad que este proyecto no pretende cumplir. `brew upgrade` la mantiene
-al día; `--upgrade-self` se niega deliberadamente en una instalación de
-Homebrew y lo indica, porque pip escribiría en el Cellar y la siguiente
-operación de `brew` lo desharía sin avisar.
+al día; `--upgrade-self` se niega en una instalación de
+Homebrew y explica por qué: pip escribiría en el Cellar y la siguiente
+operación de `brew` lo desharía.
 
 La propia fórmula se genera a partir de lo que se publicó en PyPI, mediante
 [`scripts/build_homebrew_formula.py`](../../scripts/build_homebrew_formula.py);

@@ -125,6 +125,69 @@ def test_a_patched_list_alone_bounds_the_advisory():
     assert repository_ranges("", "4.0.8, 7.2.0") == [("1.0.0", "4.0.8"), ("4.1.0", "7.2.0")]
 
 
+def test_a_backport_named_only_in_the_patched_list_splits_the_range():
+    """GHSA-p6cc-4vh9-2hjq says '< 9.1.0' and lists 7.2.5 and 4.0.9 only as patched."""
+    ranges = repository_ranges("< 9.1.0", "9.1.0, 7.2.5, 4.0.9")
+
+    assert ranges == [("1.0.0", "4.0.9"), ("4.1.0", "7.2.5"), ("7.3.0", "9.1.0")]
+    advisory = parse_repository_advisory(
+        {
+            "ghsa_id": "GHSA-p6cc-4vh9-2hjq",
+            "state": "published",
+            "severity": "medium",
+            "vulnerabilities": [
+                {
+                    "package": {"name": "OpenCloud"},
+                    "vulnerable_version_range": "< 9.1.0",
+                    "patched_versions": "9.1.0, 7.2.5, 4.0.9",
+                }
+            ],
+        }
+    )
+    assert advisory is not None
+    for affected in ("4.0.8", "4.1.0", "7.2.4", "8.1.0", "9.0.0"):
+        assert advisory.affects(affected), affected
+    for fixed in ("4.0.9", "7.2.5", "9.1.0"):
+        assert not advisory.affects(fixed), fixed
+
+
+def test_a_lower_bound_alone_ends_at_each_fix_the_patched_list_names():
+    """GHSA-wj8x-m9gv-8fw9 says '>= 5.0.0' and names its fixes only as patched."""
+    ranges = repository_ranges(">= 5.0.0", "9.3.0, 9.1.2, 7.2.7")
+
+    assert ranges == [("5.0.0", "7.2.7"), ("7.3.0", "9.1.2"), ("9.2.0", "9.3.0")]
+    advisory = parse_repository_advisory(
+        {
+            "ghsa_id": "GHSA-wj8x-m9gv-8fw9",
+            "state": "published",
+            "severity": "critical",
+            "vulnerabilities": [
+                {
+                    "package": {"name": "OpenCloud"},
+                    "vulnerable_version_range": ">= 5.0.0",
+                    "patched_versions": "9.3.0, 9.1.2, 7.2.7",
+                }
+            ],
+        }
+    )
+    assert advisory is not None
+    for affected in ("5.0.0", "7.2.6", "7.3.0", "8.0.0", "9.1.1", "9.2.3"):
+        assert advisory.affects(affected), affected
+    for unaffected in ("4.0.11", "7.2.7", "9.1.2", "9.3.0", "10.0.0", "900.0.0"):
+        assert not advisory.affects(unaffected), unaffected
+
+
+def test_a_patched_version_below_the_lower_bound_is_ignored():
+    """A fix on a line the advisory never reached cannot start a range there."""
+    assert repository_ranges(">= 7.0.0", "7.2.7, 4.0.11") == [("7.0.0", "7.2.7")]
+    assert repository_ranges(">= 7.0.0") == [("7.0.0", None)]
+
+
+def test_a_patched_list_never_widens_a_range_with_a_lower_bound():
+    """'>= 7.0.0, < 7.1.2' stays one range, whatever older fix the patched list names."""
+    assert repository_ranges(">= 7.0.0, < 7.1.2", "7.1.2, 6.0.5") == [("7.0.0", "7.1.2")]
+
+
 def test_an_advisory_with_only_prose_ranges_is_dropped():
     """With nothing readable it would be unbounded, which matches every release."""
     assert parse_repository_advisory(PUBLIC_LINK) is None
